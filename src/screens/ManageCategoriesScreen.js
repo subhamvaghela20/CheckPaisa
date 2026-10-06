@@ -8,7 +8,8 @@ import { green, styles } from '../styles/styles';
 const AVAILABLE_ICONS = ['food', 'transport', 'bills', 'shopping', 'health', 'groceries', 'rent', 'education', 'entertainment', 'other', 'salary', 'bonus', 'freelance', 'investment', 'cashback'];
 const AVAILABLE_COLORS = ['#EF4444', '#3B82F6', '#F59E0B', '#F97316', '#EC4899', '#10B981', '#8B5CF6', '#6366F1', '#14B8A6', '#059669', '#84CC16', '#06B6D4', '#64748B'];
 
-export function ManageCategoriesScreen({ customCategories, transactions = [], recurringRules = [], darkMode = false, onBack, onUpdateCategories }) {
+export function ManageCategoriesScreen({ customCategories, transactions = [], recurringRules = [], onBack, onUpdateCategories }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [activeType, setActiveType] = useState('Expense');
   const [newCatName, setNewCatName] = useState('');

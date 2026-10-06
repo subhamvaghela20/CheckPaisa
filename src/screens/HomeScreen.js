@@ -12,7 +12,6 @@ export function HomeScreen({
   transactions,
   budgets,
   user,
-  darkMode = false,
   onAdd,
   onOpenTransaction,
   onNavigate,
@@ -22,6 +21,7 @@ export function HomeScreen({
   activeWalletId = 'default_wallet',
   onSelectWallet,
 }) {
+  const darkMode = false;
   const [activeTab, setActiveTab] = useState('Home');
   const [showWalletDropdown, setShowWalletDropdown] = useState(false);
   const insets = useSafeAreaInsets();
@@ -235,7 +235,7 @@ export function HomeScreen({
         </Pressable>
 
         {/* Floating Voice Mic Button */}
-        <VoiceMicButton darkMode={true} categories={displayCategories} onTransactionParsed={onVoiceAdd} />
+        <VoiceMicButton categories={displayCategories} onTransactionParsed={onVoiceAdd} />
 
         {/* Centered Wallet Dropdown Modal */}
         <Modal visible={showWalletDropdown} transparent animationType="fade" onRequestClose={() => setShowWalletDropdown(false)}>
@@ -419,7 +419,7 @@ export function HomeScreen({
       </Pressable>
 
       {/* Floating Voice Mic Button */}
-      <VoiceMicButton darkMode={false} categories={displayCategories} onTransactionParsed={onVoiceAdd} />
+      <VoiceMicButton categories={displayCategories} onTransactionParsed={onVoiceAdd} />
 
       {/* Centered Wallet Dropdown Modal */}
       <Modal visible={showWalletDropdown} transparent animationType="fade" onRequestClose={() => setShowWalletDropdown(false)}>

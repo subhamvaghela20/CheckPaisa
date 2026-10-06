@@ -6,7 +6,8 @@ import { categories as defaultCategories } from '../data/appData';
 import { formatDate, formatTime } from '../utils/date';
 import { styles } from '../styles/styles';
 
-export function TransactionDetailsScreen({ transaction, categories = defaultCategories, darkMode = false, onBack, onEdit, onDelete }) {
+export function TransactionDetailsScreen({ transaction, categories = defaultCategories, onBack, onEdit, onDelete }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const date = new Date(transaction?.createdAt || Date.now());
   const isIncome = transaction?.type === 'Income';

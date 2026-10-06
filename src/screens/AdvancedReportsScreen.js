@@ -10,7 +10,8 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function AdvancedReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, darkMode = false, onBack, onOpenTransaction }) {
+export function AdvancedReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, onBack, onOpenTransaction }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showMonthPicker, setShowMonthPicker] = useState(false);

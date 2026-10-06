@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const USER_KEY = '@checkpaisa_active_user';
-const DARK_MODE_KEY = '@checkpaisa_darkmode';
 const LEGACY_CATEGORIES_KEY = '@checkpaisa_categories';
 const CURRENCY_KEY = '@checkpaisa_currency';
 const NOTIFICATIONS_KEY = '@checkpaisa_notifications';
@@ -295,26 +294,6 @@ export async function saveUser(user) {
     console.error('Failed to save user:', e);
   }
 }
-
-export async function loadDarkMode() {
-  try {
-    const jsonValue = await AsyncStorage.getItem(DARK_MODE_KEY);
-    return jsonValue != null ? JSON.parse(jsonValue) : false;
-  } catch (e) {
-    console.error('Failed to load dark mode preference:', e);
-    return false;
-  }
-}
-
-export async function saveDarkMode(isDark) {
-  try {
-    const jsonValue = JSON.stringify(isDark);
-    await AsyncStorage.setItem(DARK_MODE_KEY, jsonValue);
-  } catch (e) {
-    console.error('Failed to save dark mode preference:', e);
-  }
-}
-
 
 function getSetupKey(email) {
   const sanitized = email ? email.toLowerCase().replace(/[^a-z0-9]/g, '_') : 'default';

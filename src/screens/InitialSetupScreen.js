@@ -16,9 +16,9 @@ import { green, styles } from '../styles/styles';
 
 export function InitialSetupScreen({
   userName = 'User',
-  darkMode = false,
   onCompleteSetup,
 }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(1);
 

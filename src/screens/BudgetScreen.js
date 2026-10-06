@@ -8,7 +8,8 @@ import { green, styles } from '../styles/styles';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, activeWalletId, darkMode = false, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
+export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, activeWalletId, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Budget');
   const currentDate = new Date();

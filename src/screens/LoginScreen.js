@@ -7,7 +7,8 @@ import { CustomAlertModal } from '../components/CustomAlertModal';
 import { loadRegisteredUsers, saveRegisteredUsers } from '../utils/storage';
 import { green, styles } from '../styles/styles';
 
-export function LoginScreen({ darkMode = false, onLoginSuccess, onGuestContinue }) {
+export function LoginScreen({ onLoginSuccess, onGuestContinue }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -364,7 +365,6 @@ export function LoginScreen({ darkMode = false, onLoginSuccess, onGuestContinue 
         title={alertConfig.title}
         message={alertConfig.message}
         icon={alertConfig.icon}
-        darkMode={darkMode}
         onConfirm={hideAlert}
       />
     </View>

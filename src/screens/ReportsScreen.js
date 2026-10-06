@@ -25,7 +25,8 @@ function describeArc(x, y, radius, startAngle, endAngle) {
   return ['M', start.x, start.y, 'A', radius, radius, 0, largeArcFlag, 0, end.x, end.y].join(' ');
 }
 
-export function ReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, darkMode = false, onAdd, onOpenTransaction, onOpenAdvanced, onNavigate }) {
+export function ReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, onAdd, onOpenTransaction, onOpenAdvanced, onNavigate }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Reports');
   const [reportTab, setReportTab] = useState('breakdown');

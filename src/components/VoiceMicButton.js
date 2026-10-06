@@ -41,7 +41,6 @@ function SpeechEventListener({ onResult, onError }) {
 }
 
 export function VoiceMicButton({
-  darkMode,
   categories,
   onTransactionParsed,
 }) {
@@ -170,10 +169,8 @@ export function VoiceMicButton({
   }, [stopListeningAndProcess]);
 
   const insets = useSafeAreaInsets();
-  const buttonBg = darkMode ? '#10B981' : '#11BD88';
-  const buttonBorder = darkMode
-    ? { borderWidth: 1.5, borderColor: 'rgba(16, 185, 129, 0.4)' }
-    : {};
+  const buttonBg = '#11BD88';
+  const buttonBorder = {};
 
   return (
     <>

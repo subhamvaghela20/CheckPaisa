@@ -10,7 +10,6 @@ export function CustomAlertModal({
   confirmText = 'OK',
   cancelText,
   isDestructive = false,
-  darkMode = false,
   onConfirm,
   onCancel,
 }) {
@@ -20,10 +19,7 @@ export function CustomAlertModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel || onConfirm}>
       <Pressable style={styles.backdrop} onPress={onCancel || onConfirm}>
         <Pressable
-          style={[
-            styles.card,
-            darkMode ? styles.darkCard : styles.lightCard,
-          ]}
+          style={[styles.card, styles.lightCard]}
           onPress={(e) => e.stopPropagation()}
         >
           {/* Top Icon Circle */}
@@ -32,16 +28,16 @@ export function CustomAlertModal({
           </View>
 
           {/* Alert Name (Title) */}
-          <Text style={[styles.title, darkMode && styles.darkText]}>{title}</Text>
+          <Text style={styles.title}>{title}</Text>
 
           {/* Description */}
-          {message ? <Text style={[styles.message, darkMode && styles.darkSubtext]}>{message}</Text> : null}
+          {message ? <Text style={styles.message}>{message}</Text> : null}
 
           {/* Buttons Group */}
           <View style={styles.buttonGroup}>
             {cancelText ? (
-              <Pressable style={[styles.button, styles.cancelButton, darkMode && styles.darkCancelButton]} onPress={onCancel}>
-                <Text style={[styles.cancelButtonText, darkMode && styles.darkCancelButtonText]}>{cancelText}</Text>
+              <Pressable style={[styles.button, styles.cancelButton]} onPress={onCancel}>
+                <Text style={styles.cancelButtonText}>{cancelText}</Text>
               </Pressable>
             ) : null}
 
@@ -87,11 +83,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  darkCard: {
-    backgroundColor: '#091510',
-    borderWidth: 1.5,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-  },
   iconCircle: {
     width: 52,
     height: 52,
@@ -114,18 +105,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
-  darkText: {
-    color: '#FFFFFF',
-  },
   message: {
     fontSize: 13,
     color: '#64748B',
     textAlign: 'center',
     lineHeight: 19,
     marginBottom: 20,
-  },
-  darkSubtext: {
-    color: '#94A3B8',
   },
   buttonGroup: {
     flexDirection: 'row',
@@ -142,18 +127,10 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: '#F1F5F9',
   },
-  darkCancelButton: {
-    backgroundColor: '#040C08',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
   cancelButtonText: {
     color: '#475569',
     fontSize: 14,
     fontWeight: '700',
-  },
-  darkCancelButtonText: {
-    color: '#94A3B8',
   },
   confirmButton: {
     backgroundColor: '#10B981',

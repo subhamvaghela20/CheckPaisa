@@ -25,7 +25,6 @@ export function ProfileScreen({
   budgets = null,
   currency = 'INR (₹)',
   onSelectCurrency,
-  darkMode = false,
   notifications = true,
   onToggleNotifications,
   onOpenEditBudget,
@@ -46,6 +45,7 @@ export function ProfileScreen({
   onRenameWallet,
   onDeleteWallet,
 }) {
+  const darkMode = false;
   const [activeTab, setActiveTab] = useState('Profile');
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -695,7 +695,6 @@ export function ProfileScreen({
         confirmText={alertModal.confirmText}
         cancelText={alertModal.cancelText}
         isDestructive={alertModal.isDestructive}
-        darkMode={darkMode}
         onConfirm={alertModal.onConfirm}
         onCancel={closeAlert}
       />

@@ -23,12 +23,12 @@ const getFrequencyLabel = (rule) => {
 export function ManageRecurringScreen({
   recurringRules = [],
   categories = defaultCategories,
-  darkMode = false,
   onClose,
   onToggleRule,
   onDeleteRule,
   onEditRule,
 }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
 
   const confirmDelete = (ruleId) => {

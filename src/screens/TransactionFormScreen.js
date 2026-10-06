@@ -13,10 +13,10 @@ export function TransactionFormScreen({
   categories = defaultCategories,
   wallets = [],
   activeWalletId = 'default_wallet',
-  darkMode = false,
   onClose,
   onSave,
 }) {
+  const darkMode = false;
   const insets = useSafeAreaInsets();
   const editing = Boolean(transaction);
   const editingRule = Boolean(transaction?.frequency && transaction?.fromDate);

@@ -23,7 +23,6 @@ import {
   loadBudgets,
   loadCategories,
   loadCurrency,
-  loadDarkMode,
   loadNotifications,
   loadRecurringRules,
   loadSetupCompleted,
@@ -34,7 +33,6 @@ import {
   saveBudgets,
   saveCategories,
   saveCurrency,
-  saveDarkMode,
   saveNotifications,
   saveRecurringRules,
   saveSetupCompleted,
@@ -76,7 +74,6 @@ export default function App() {
   };
   const [budgets, setBudgets] = useState(null);
   const [currency, setCurrency] = useState('INR (₹)');
-  const [darkMode, setDarkMode] = useState(false);
   const [notifications, setNotifications] = useState(true);
   const [customCategories, setCustomCategories] = useState(defaultCategories);
   const [user, setUser] = useState({ name: 'Siddharajsinh', email: 'siddharajsinh@example.com' });
@@ -184,7 +181,6 @@ export default function App() {
   useEffect(() => {
     let canceled = false;
     (async () => {
-      setDarkMode(await loadDarkMode());
       const storedUser = await loadUser();
       if (canceled) return;
       if (storedUser?.email) {
@@ -314,14 +310,6 @@ export default function App() {
       setNotifications(true);
       setHistory([SCREENS.LOGIN]);
     }, false);
-  };
-
-  const handleToggleDarkMode = () => {
-    setDarkMode((prev) => {
-      const next = !prev;
-      saveDarkMode(next);
-      return next;
-    });
   };
 
   const persistEntry = async (transaction, rule, options = {}) => {
@@ -503,7 +491,6 @@ export default function App() {
       case SCREENS.LOGIN:
         return (
           <LoginScreen
-            darkMode={darkMode}
             onLoginSuccess={handleLoginSuccess}
             onGuestContinue={handleGuestContinue}
           />
@@ -512,7 +499,6 @@ export default function App() {
         return (
           <InitialSetupScreen
             userName={user.name}
-            darkMode={darkMode}
             onCompleteSetup={handleCompleteInitialSetup}
           />
         );
@@ -522,7 +508,6 @@ export default function App() {
             transactions={transactions}
             budgets={budgets}
             user={user}
-            darkMode={darkMode}
             customCategories={customCategories}
             wallets={wallets}
             activeWalletId={activeWalletId}
@@ -537,7 +522,6 @@ export default function App() {
         return (
           <ReportsScreen
             transactions={transactions}
-            darkMode={darkMode}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
             onAdd={() => pushScreen(SCREENS.ADD)}
@@ -550,7 +534,6 @@ export default function App() {
         return (
           <AdvancedReportsScreen
             transactions={transactions}
-            darkMode={darkMode}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
             onBack={popScreen}
@@ -562,7 +545,6 @@ export default function App() {
           <BudgetScreen
             transactions={transactions}
             budgets={budgets}
-            darkMode={darkMode}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
             onOpenEditBudget={() => pushScreen(SCREENS.EDIT_BUDGET)}
@@ -572,7 +554,7 @@ export default function App() {
           />
         );
       case SCREENS.EDIT_BUDGET:
-        return <EditBudgetScreen budgets={budgets} categories={customCategories} darkMode={darkMode} onBack={popScreen} onSaveBudgets={handleSaveBudgets} />;
+        return <EditBudgetScreen budgets={budgets} categories={customCategories} onBack={popScreen} onSaveBudgets={handleSaveBudgets} />;
       case SCREENS.PROFILE:
         return (
           <ProfileScreen
@@ -585,8 +567,6 @@ export default function App() {
               setCurrency(nextCurrency);
               saveCurrency(nextCurrency, user.email);
             }}
-            darkMode={darkMode}
-            onToggleDarkMode={handleToggleDarkMode}
             notifications={notifications}
             onToggleNotifications={() => setNotifications((prev) => {
               const next = !prev;
@@ -618,7 +598,6 @@ export default function App() {
             customCategories={customCategories}
             transactions={transactions}
             recurringRules={recurringRules}
-            darkMode={darkMode}
             onBack={popScreen}
             onUpdateCategories={handleUpdateCategories}
           />
@@ -628,7 +607,6 @@ export default function App() {
           <ManageRecurringScreen
             recurringRules={recurringRules}
             categories={customCategories}
-            darkMode={darkMode}
             onClose={popScreen}
             onToggleRule={handleToggleRecurringRule}
             onDeleteRule={handleDeleteRecurringRule}
@@ -645,7 +623,6 @@ export default function App() {
             categories={customCategories}
             wallets={wallets}
             activeWalletId={activeWalletId}
-            darkMode={darkMode}
             onClose={popScreen}
             onSave={handleAddTransaction}
           />
@@ -656,7 +633,6 @@ export default function App() {
             <TransactionDetailsScreen
               transaction={selectedTransaction}
               categories={customCategories}
-              darkMode={darkMode}
               onBack={popScreen}
               onEdit={() => pushScreen(SCREENS.EDIT)}
               onDelete={handleDeleteTransaction}
@@ -673,7 +649,6 @@ export default function App() {
               categories={customCategories}
               wallets={wallets}
               activeWalletId={activeWalletId}
-              darkMode={darkMode}
               onClose={popScreen}
               onSave={handleEditTransaction}
             />
@@ -686,7 +661,6 @@ export default function App() {
             transactions={transactions}
             budgets={budgets}
             user={user}
-            darkMode={darkMode}
             customCategories={customCategories}
               wallets={wallets}
             activeWalletId={activeWalletId}
@@ -701,16 +675,14 @@ export default function App() {
   };
 
   const isHeroGreen =
-    (currentScreen === SCREENS.HOME && !darkMode) ||
+    currentScreen === SCREENS.HOME ||
     currentScreen === SCREENS.ADD ||
     currentScreen === SCREENS.EDIT ||
     currentScreen === SCREENS.EDIT_BUDGET ||
     currentScreen === SCREENS.MANAGE_CATEGORIES;
 
-  const statusBarStyle = darkMode || isHeroGreen ? 'light' : 'dark';
-  const rootBg = darkMode
-    ? '#040C08'
-    : isHeroGreen
+  const statusBarStyle = isHeroGreen ? 'light' : 'dark';
+  const rootBg = isHeroGreen
     ? (currentScreen === SCREENS.HOME ? '#0FBD89' : '#10B981')
     : '#F8FAFC';
 
