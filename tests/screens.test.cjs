@@ -52,6 +52,25 @@ test('budget form contains a scrolling header, separate save footer and handles 
   await dispose(tree);
 });
 
+test('transaction and budget save buttons keep space above the bottom safe area in both themes', async () => {
+  for (const bottom of [0, 24, 48]) {
+    const { mocks } = nativeMocks();
+    mocks['react-native-safe-area-context'].useSafeAreaInsets = () => ({ top: 24, bottom, left: 0, right: 0 });
+    for (const [file, name, label] of [
+      ['src/screens/TransactionFormScreen.js', 'TransactionFormScreen', 'Save transaction'],
+      ['src/screens/EditBudgetScreen.js', 'EditBudgetScreen', 'Save category budgets'],
+    ]) {
+      const Component = loadModule(file, mocks)[name];
+      for (const darkMode of [false, true]) {
+        const tree = await mount(Component, { categories, darkMode });
+        const button = tree.root.findByProps({ accessibilityLabel: label });
+        assert.equal(button.parent.props.style.paddingBottom, bottom + 12);
+        await dispose(tree);
+      }
+    }
+  }
+});
+
 test('Excel import reads selected file and reports the actual import summary', async () => {
   const { exportTransactionsExcel } = require('../src/utils/excel.js');
   const content = exportTransactionsExcel([{ id: '1', type: 'Expense', category: 'Food', amount: 10, createdAt: new Date().toISOString() }]);

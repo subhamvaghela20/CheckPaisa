@@ -367,7 +367,7 @@ export function HomeScreen({
                 const txTime = formatTime(new Date(transaction.createdAt));
 
                 return (
-                  <Pressable key={transaction.id} style={[styles.transactionRow, darkMode && { backgroundColor: '#152A20' }]} onPress={() => onOpenTransaction(transaction)}>
+                  <Pressable key={transaction.id} style={[styles.transactionRow, { marginHorizontal: 20 }, darkMode && { backgroundColor: '#152A20' }]} onPress={() => onOpenTransaction(transaction)}>
                     <View style={[styles.transactionCategoryIcon, transaction.type === 'Income' && { backgroundColor: '#E6F9F2' }]}>
                       <AppIcon
                         name={catObj?.icon || 'other'}

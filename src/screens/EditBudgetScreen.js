@@ -196,7 +196,7 @@ export function EditBudgetScreen({ budgets: budgetsProp, categories = defaultCat
             style={{
               paddingHorizontal: 20,
               paddingTop: 10,
-              paddingBottom: Math.max(insets.bottom, 12),
+              paddingBottom: insets.bottom + 12,
               backgroundColor: darkMode ? '#091510' : '#FFFFFF',
               borderTopWidth: 1,
               borderTopColor: darkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
