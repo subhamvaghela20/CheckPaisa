@@ -208,3 +208,66 @@ test('backup export confirms the passphrase before sharing the encrypted file', 
   assert.equal(tree.root.findAllByProps({ accessibilityLabel: 'Backup passphrase' }).length, 0);
   await dispose(tree);
 });
+
+test('Android backup shows progress and writes the encrypted file into the chosen folder', async () => {
+  const operations = [];
+  let chooseFolder, failWrite = false;
+  const { mocks } = nativeMocks({
+    '../utils/backup': {
+      MIN_BACKUP_PASSPHRASE_LENGTH: 12,
+      encryptBackup: async () => { operations.push('encrypt'); return 'encrypted test payload'; },
+    },
+    'expo-file-system/legacy': {
+      StorageAccessFramework: {
+        requestDirectoryPermissionsAsync: () => new Promise((resolve) => { chooseFolder = resolve; }),
+        createFileAsync: async (directory, filename, mime) => {
+          assert.equal(directory, 'content://selected');
+          assert.match(filename, /^checkpaisa-backup-\d+\.checkpaisa$/);
+          assert.equal(mime, 'application/vnd.checkpaisa.backup');
+          operations.push('create');
+          return 'content://file';
+        },
+        writeAsStringAsync: async (uri, contents) => {
+          assert.equal(uri, 'content://file');
+          assert.equal(contents, 'encrypted test payload');
+          operations.push('write');
+          if (failWrite) throw new Error('Disk is full');
+        },
+        deleteAsync: async (uri) => { assert.equal(uri, 'content://file'); operations.push('delete'); },
+      },
+    },
+    'expo-sharing': {}, 'expo-document-picker': {},
+  });
+  const { ProfileScreen } = loadModule('src/screens/ProfileScreen.js', mocks);
+  const tree = await mount(ProfileScreen, { onRestoreBackup: async () => {} });
+  const button = (label) => tree.root.findByProps({ accessibilityLabel: label });
+  await act(async () => button('Create encrypted backup').props.onPress());
+  assert.equal(tree.root.findByProps({ keyboardShouldPersistTaps: 'always' }).type, 'ScrollView');
+  for (const label of ['Backup passphrase', 'Confirm backup passphrase']) {
+    await act(async () => button(label).props.onChangeText('a valid test passphrase'));
+  }
+  let pending;
+  async function start() {
+    await act(async () => {
+      pending = button('Continue backup').props.onPress();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    assert.equal(button('Continue backup').props.disabled, true);
+    assert.equal(tree.root.findAllByType('ActivityIndicator').length, 1);
+  }
+  await start();
+  await act(async () => { chooseFolder({ granted: false }); await pending; });
+  assert.deepEqual(operations, []);
+  assert.match(tree.root.findByProps({ accessibilityRole: 'alert' }).props.children, /No folder selected/);
+  failWrite = true;
+  await start();
+  await act(async () => { chooseFolder({ granted: true, directoryUri: 'content://selected' }); await pending; });
+  assert.deepEqual(operations.splice(0), ['encrypt', 'create', 'write', 'delete']);
+  assert.match(tree.root.findByProps({ accessibilityRole: 'alert' }).props.children, /Disk is full/);
+  failWrite = false;
+  await start();
+  await act(async () => { chooseFolder({ granted: true, directoryUri: 'content://selected' }); await pending; });
+  assert.deepEqual(operations, ['encrypt', 'create', 'write']);
+  assert.equal(tree.root.findByType('CustomAlertModal').props.title, 'Backup saved');
+  await dispose(tree);
+});

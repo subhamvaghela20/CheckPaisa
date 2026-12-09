@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -11,6 +11,10 @@ import { ruleStatus } from '../utils/recurringProcessor';
 import { AppIcon } from '../components/AppIcon';
 import { CustomAlertModal } from '../components/CustomAlertModal';
 import { green, styles } from '../styles/styles';
+
+const BACKUP_MIME = 'application/vnd.checkpaisa.backup';
+// Give Android/iOS a chance to paint the working state before running the KDF.
+const letBackupStatusRender = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 const CURRENCIES = [
   { label: 'INR (₹)', symbol: '₹', code: 'INR' },
@@ -63,6 +67,7 @@ export function ProfileScreen({
   const [backupPassphrase, setBackupPassphrase] = useState('');
   const [backupConfirmation, setBackupConfirmation] = useState('');
   const [backupError, setBackupError] = useState('');
+  const [backupStatus, setBackupStatus] = useState('');
 
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [showWalletModal, setShowWalletModal] = useState(false);
@@ -228,10 +233,10 @@ export function ProfileScreen({
     }
   };
 
-  const submitBackupPassphrase = async () => {
+  const submitBackupPassphrase = async (shareInstead = false) => {
     if (!backupDialog || fileBusyRef.current) return;
     const creating = backupDialog.mode === 'export';
-    if (!backupPassphrase || (creating && backupPassphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH)) {
+    if (!backupPassphrase || (creating && Array.from(backupPassphrase.trim()).length < MIN_BACKUP_PASSPHRASE_LENGTH)) {
       setBackupError(creating ? `Use at least ${MIN_BACKUP_PASSPHRASE_LENGTH} characters.` : 'Enter the passphrase you used to create the backup.');
       return;
     }
@@ -243,17 +248,50 @@ export function ProfileScreen({
     setBackupError('');
     fileBusyRef.current = true;
     setFileBusy(true);
-    let fileUri;
+    const folderAccess = creating && !shareInstead && Platform.OS === 'android' ? FileSystem.StorageAccessFramework : null;
     try {
       if (creating) {
-        if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is unavailable on this device.');
+        let directoryUri;
+        if (folderAccess) {
+          setBackupStatus('Choose a folder for your backup');
+          await letBackupStatusRender();
+          const permission = await folderAccess.requestDirectoryPermissionsAsync();
+          if (!permission.granted) {
+            setBackupError('No folder selected. Tap Save backup to choose one, or use Share instead.');
+            return;
+          }
+          directoryUri = permission.directoryUri;
+        } else if (!(await Sharing.isAvailableAsync())) {
+          throw new Error('File sharing is unavailable on this device.');
+        }
+        setBackupStatus('Encrypting backup. This can take a moment…');
+        await letBackupStatusRender();
         const content = await encryptBackup({ transactions, wallets, categories, budgets, rules: recurringRules }, backupPassphrase);
-        fileUri = `${FileSystem.cacheDirectory}checkpaisa-backup-${Date.now()}.checkpaisa`;
-        await FileSystem.writeAsStringAsync(fileUri, content);
-        // Keep the result in cache so the receiving app can complete its copy.
-        await Sharing.shareAsync(fileUri, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save encrypted CheckPaisa backup' });
-        closeBackupDialog(true);
+        const filename = `checkpaisa-backup-${Date.now()}.checkpaisa`;
+        if (folderAccess) {
+          setBackupStatus('Saving encrypted backup…');
+          const target = await folderAccess.createFileAsync(directoryUri, filename, BACKUP_MIME);
+          try {
+            await folderAccess.writeAsStringAsync(target, content);
+          } catch (error) {
+            // Remove a newly created, incomplete export if the provider allows it.
+            await folderAccess.deleteAsync(target, { idempotent: true }).catch(() => {});
+            throw error;
+          }
+          closeBackupDialog(true);
+          showAlert({ title: 'Backup saved', message: 'Your encrypted backup was saved in the folder you selected. Keep your passphrase safe. You’ll need it to restore the file.', icon: '✅' });
+        } else {
+          setBackupStatus('Opening sharing options…');
+          if (!FileSystem.cacheDirectory) throw new Error('Temporary file storage is unavailable.');
+          const fileUri = FileSystem.cacheDirectory + filename;
+          await FileSystem.writeAsStringAsync(fileUri, content);
+          // Keep the result in cache so the receiving app can complete its copy.
+          await Sharing.shareAsync(fileUri, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save encrypted CheckPaisa backup' });
+          closeBackupDialog(true);
+        }
       } else {
+        setBackupStatus('Unlocking and checking backup…');
+        await letBackupStatusRender();
         const info = await FileSystem.getInfoAsync(backupDialog.uri);
         if (!info.exists || info.isDirectory || Number(info.size || 0) > MAX_BACKUP_BYTES) {
           throw new Error('This backup is unavailable or larger than 5 MB.');
@@ -271,8 +309,9 @@ export function ProfileScreen({
         });
       }
     } catch (error) {
-      setBackupError(error.message || 'Could not process this backup. Please try again.');
+      setBackupError(error?.message || 'Could not process this backup. Please try again.');
     } finally {
+      setBackupStatus('');
       fileBusyRef.current = false;
       setFileBusy(false);
     }
@@ -548,15 +587,15 @@ export function ProfileScreen({
         {/* App Version Info */}
         <View style={{ alignItems: 'center', marginTop: 18, marginBottom: 20 }}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: darkMode ? '#64748B' : '#94A3B8', letterSpacing: 0.3 }}>
-            CheckPaisa v1.0.1
+            CheckPaisa v1.0.2
           </Text>
         </View>
       </ScrollView>
 
       {!!backupDialog && <Modal visible transparent animationType="fade" onRequestClose={() => closeBackupDialog()}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalCenterBackdrop}>
           <View style={[styles.currencyModalCard, { width: '92%', maxHeight: '90%' }, darkMode && { backgroundColor: '#152A20' }]}>
-            <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+            <ScrollView keyboardShouldPersistTaps="always" bounces={false}>
               <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>
                 {backupDialog.mode === 'export' ? 'Create encrypted backup' : 'Unlock backup'}
               </Text>
@@ -573,16 +612,24 @@ export function ProfileScreen({
                 accessibilityLabel="Confirm backup passphrase" placeholder="Confirm passphrase" placeholderTextColor="#64748B"
                 autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!fileBusy}
                 style={[styles.addCatInput, { marginTop: 10 }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]} />}
-              {!!backupError && <Text accessibilityRole="alert" style={{ color: darkMode ? '#FCA5A5' : '#B91C1C', marginTop: 8 }}>{backupError}</Text>}
+              {!!backupError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: darkMode ? '#FCA5A5' : '#B91C1C', marginTop: 8 }}>{backupError}</Text>}
+              {!!backupStatus && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+                <ActivityIndicator color={green} />
+                <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: darkMode ? '#CBD5E1' : '#475569' }}>{backupStatus}</Text>
+              </View>}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
                 <Pressable accessibilityRole="button" disabled={fileBusy} style={styles.addCatCancelBtn} onPress={() => closeBackupDialog()}>
                   <Text style={styles.addCatCancelText}>Cancel</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Continue backup" disabled={fileBusy}
-                  style={[styles.addCatSaveBtn, fileBusy && { opacity: 0.6 }]} onPress={submitBackupPassphrase}>
+                  style={[styles.addCatSaveBtn, fileBusy && { opacity: 0.6 }]} onPress={() => submitBackupPassphrase()}>
                   <Text style={styles.addCatSaveText}>{fileBusy ? 'Please wait…' : backupDialog.mode === 'export' ? 'Save backup' : 'Review restore'}</Text>
                 </Pressable>
               </View>
+              {backupDialog.mode === 'export' && Platform.OS === 'android' && !!FileSystem.StorageAccessFramework && !fileBusy &&
+                <Pressable accessibilityRole="button" onPress={() => submitBackupPassphrase(true)} style={{ paddingVertical: 10 }}>
+                  <Text style={{ color: darkMode ? '#6EE7B7' : '#047857', fontWeight: '600' }}>Share instead</Text>
+                </Pressable>}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
