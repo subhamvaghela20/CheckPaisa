@@ -45,6 +45,9 @@ import {
 import { processRecurringRules } from './src/utils/recurringProcessor';
 import { applyTransactionSave, migrateCategory } from './src/utils/ledger';
 import { styles } from './src/styles/styles';
+import { dedupeImportedTransactions } from './src/utils/importDedup';
+import { useAppLock } from './src/utils/useAppLock';
+import { AppLockScreen } from './src/components/AppLockScreen';
 
 const SCREENS = {
   SPLASH: 'splash',
@@ -77,6 +80,7 @@ export default function App() {
   const [currency, setCurrency] = useState('INR (₹)');
   const [appearance, setAppearance] = useState('system');
   const systemColorScheme = useColorScheme();
+  const appLock = useAppLock();
   const darkHome = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
   const appearanceChanged = useRef(false);
   const appearanceWrites = useRef(Promise.resolve());
@@ -454,12 +458,7 @@ export default function App() {
 
   const handleImportTransactions = async (importedList) => {
     return mutate(async () => {
-      const ids = new Set(txRef.current.map((item) => item.id));
-      const unique = importedList.filter((item) => {
-        if (ids.has(item.id)) return false;
-        ids.add(item.id);
-        return true;
-      });
+      const unique = dedupeImportedTransactions(txRef.current, importedList);
       const next = [...unique, ...txRef.current];
       const nextCategories = [...customCategories];
       unique.forEach((tx) => {
@@ -473,6 +472,22 @@ export default function App() {
       return { imported: unique.length, duplicates: importedList.length - unique.length };
     }, true);
   };
+
+  // The file is authenticated, then validated before reaching this callback.
+  const handleRestoreBackup = (backup) => mutate(async () => {
+    const { transactions: restoredTransactions, rules, wallets: restoredWallets, categories, budgets: restoredBudgets } = backup;
+    await saveLedger(restoredTransactions, rules, user.email, {
+      wallets: restoredWallets, categories, budgets: restoredBudgets,
+    });
+    setTransactions(restoredTransactions);
+    setRecurringRules(rules);
+    setWallets(restoredWallets);
+    setActiveWalletId((previous) => restoredWallets.some((wallet) => wallet.id === previous)
+      ? previous : restoredWallets.find((wallet) => wallet.isDefault)?.id || restoredWallets[0].id);
+    setCustomCategories(categories);
+    setBudgets(restoredBudgets);
+    setSelectedTransaction(null);
+  }, true);
 
   const handleResetAllData = async () => {
     return mutate(async () => {
@@ -610,6 +625,10 @@ export default function App() {
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             onImportTransactions={handleImportTransactions}
+            onRestoreBackup={handleRestoreBackup}
+            appLockEnabled={appLock.enabled}
+            appLockUpdating={appLock.busy || !appLock.ready}
+            onToggleAppLock={appLock.setEnabled}
             onResetAllData={handleResetAllData}
             onAdd={() => pushScreen(SCREENS.ADD)}
             onNavigate={switchTab}
@@ -716,12 +735,18 @@ export default function App() {
     ? (currentScreen === SCREENS.HOME ? '#0FBD89' : '#10B981')
     : '#F8FAFC';
 
+  const requiresUnlock = !appLock.ready || appLock.locked;
   return (
     <SafeAreaProvider>
-      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: rootBg }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: rootBg }}
+        pointerEvents={requiresUnlock ? 'none' : 'auto'}
+        accessibilityElementsHidden={requiresUnlock}
+        importantForAccessibility={requiresUnlock ? 'no-hide-descendants' : 'auto'}>
         <StatusBar style={statusBarStyle} translucent={true} backgroundColor="transparent" />
         {renderScreen()}
       </SafeAreaView>
+      <AppLockScreen visible={requiresUnlock} loading={!appLock.ready}
+        busy={appLock.busy} error={appLock.error} darkMode={darkHome} onUnlock={appLock.unlock} />
     </SafeAreaProvider>
   );
 }

@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { deleteLocalAccount, migrateLocalAccounts, sessionAccount, updateLocalAccount } from './localAuth';
 
 const USER_KEY = '@checkpaisa_active_user';
 const LEGACY_CATEGORIES_KEY = '@checkpaisa_categories';
 const CURRENCY_KEY = '@checkpaisa_currency';
 const NOTIFICATIONS_KEY = '@checkpaisa_notifications';
-const REGISTERED_USERS_KEY = '@checkpaisa_registered_users';
 
 let ledgerWrites = Promise.resolve();
 export function saveLedger(transactions, rules, email, related = {}) {
@@ -16,11 +16,6 @@ export function saveLedger(transactions, rules, email, related = {}) {
   ledgerWrites = write;
   return write;
 }
-
-const DEFAULT_REGISTERED_USERS = [
-  { name: 'Siddharajsinh', email: 'siddharajsinh@example.com', password: '1234' },
-  { name: 'User', email: 'user@example.com', password: '1234' },
-];
 
 export const DEFAULT_WALLETS = [
   {
@@ -183,31 +178,6 @@ export async function saveNotifications(enabled, email) {
   }
 }
 
-export async function loadRegisteredUsers() {
-  try {
-    const jsonValue = await AsyncStorage.getItem(REGISTERED_USERS_KEY);
-    if (jsonValue != null) {
-      const parsed = JSON.parse(jsonValue);
-      if (Array.isArray(parsed)) return parsed;
-    }
-    // Return default pre-seeded accounts out-of-the-box
-    await AsyncStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(DEFAULT_REGISTERED_USERS));
-    return DEFAULT_REGISTERED_USERS;
-  } catch (e) {
-    console.error('Failed to load registered users:', e);
-    return DEFAULT_REGISTERED_USERS;
-  }
-}
-
-export async function saveRegisteredUsers(users) {
-  try {
-    const jsonValue = JSON.stringify(users);
-    await AsyncStorage.setItem(REGISTERED_USERS_KEY, jsonValue);
-  } catch (e) {
-    console.error('Failed to save registered users:', e);
-  }
-}
-
 export async function deleteUserData(email) {
   try {
     await ledgerWrites.catch(() => {});
@@ -225,10 +195,7 @@ export async function deleteUserData(email) {
       getPreferenceKey(NOTIFICATIONS_KEY, email),
     ]);
 
-    // Remove from registered users list if present
-    const users = await loadRegisteredUsers();
-    const updatedUsers = users.filter((u) => u.email.toLowerCase() !== email.toLowerCase());
-    await saveRegisteredUsers(updatedUsers);
+    await deleteLocalAccount(email);
   } catch (e) {
     console.error('Failed to delete user data:', e);
   }
@@ -238,34 +205,26 @@ export async function updateUserProfile(oldEmail, updatedUser) {
   const nextEmail = updatedUser.email.toLowerCase();
   const previousEmail = oldEmail.toLowerCase();
   try {
-    const users = await loadRegisteredUsers();
-    const conflictingUser = users.find((item) => item.email.toLowerCase() === nextEmail && item.email.toLowerCase() !== previousEmail);
-    if (conflictingUser) return { success: false, error: 'An account already uses this email address.' };
-
-    if (previousEmail !== nextEmail) {
-      await ledgerWrites.catch(() => {});
-      const keyPairs = [
-        [getRecurringRulesKey(oldEmail), getRecurringRulesKey(updatedUser.email)],
-        [getTxKey(oldEmail), getTxKey(updatedUser.email)],
-        [getBudgetKey(oldEmail), getBudgetKey(updatedUser.email)],
-        [getWalletKey(oldEmail), getWalletKey(updatedUser.email)],
-        [getCategoriesKey(oldEmail), getCategoriesKey(updatedUser.email)],
-        [getSetupKey(oldEmail), getSetupKey(updatedUser.email)],
-        [getPreferenceKey(CURRENCY_KEY, oldEmail), getPreferenceKey(CURRENCY_KEY, updatedUser.email)],
-        [getPreferenceKey(NOTIFICATIONS_KEY, oldEmail), getPreferenceKey(NOTIFICATIONS_KEY, updatedUser.email)],
-      ];
-      for (const [oldKey, newKey] of keyPairs) {
-        const value = await AsyncStorage.getItem(oldKey);
-        if (value != null) await AsyncStorage.setItem(newKey, value);
+    return await updateLocalAccount(oldEmail, updatedUser, async () => {
+      if (previousEmail !== nextEmail) {
+        await ledgerWrites.catch(() => {});
+        const keyPairs = [
+          [getRecurringRulesKey(oldEmail), getRecurringRulesKey(updatedUser.email)],
+          [getTxKey(oldEmail), getTxKey(updatedUser.email)],
+          [getBudgetKey(oldEmail), getBudgetKey(updatedUser.email)],
+          [getWalletKey(oldEmail), getWalletKey(updatedUser.email)],
+          [getCategoriesKey(oldEmail), getCategoriesKey(updatedUser.email)],
+          [getSetupKey(oldEmail), getSetupKey(updatedUser.email)],
+          [getPreferenceKey(CURRENCY_KEY, oldEmail), getPreferenceKey(CURRENCY_KEY, updatedUser.email)],
+          [getPreferenceKey(NOTIFICATIONS_KEY, oldEmail), getPreferenceKey(NOTIFICATIONS_KEY, updatedUser.email)],
+        ];
+        for (const [oldKey, newKey] of keyPairs) {
+          const value = await AsyncStorage.getItem(oldKey);
+          if (value != null) await AsyncStorage.setItem(newKey, value);
+        }
+        await AsyncStorage.multiRemove(keyPairs.filter(([oldKey, newKey]) => oldKey !== newKey).map(([oldKey]) => oldKey));
       }
-      await AsyncStorage.multiRemove(keyPairs.filter(([oldKey, newKey]) => oldKey !== newKey).map(([oldKey]) => oldKey));
-    }
-
-    const updatedUsers = users.map((item) => item.email.toLowerCase() === previousEmail
-      ? { ...item, name: updatedUser.name, email: updatedUser.email }
-      : item);
-    await saveRegisteredUsers(updatedUsers);
-    return { success: true };
+    });
   } catch (e) {
     console.error('Failed to update profile:', e);
     return { success: false, error: 'Could not save profile changes. Please try again.' };
@@ -273,9 +232,19 @@ export async function updateUserProfile(oldEmail, updatedUser) {
 }
 
 export async function loadUser() {
+  // Run even for a signed-out startup so legacy registered records are cleaned.
+  try { await migrateLocalAccounts(); }
+  catch { /* Keep opening existing sessions; sign-in will retry the migration. */ }
+
   try {
     const jsonValue = await AsyncStorage.getItem(USER_KEY);
-    return jsonValue != null ? JSON.parse(jsonValue) : null;
+    if (jsonValue == null) return null;
+    const user = sessionAccount(JSON.parse(jsonValue));
+    if (user && JSON.stringify(user) !== jsonValue) {
+      try { await AsyncStorage.setItem(USER_KEY, JSON.stringify(user)); }
+      catch { /* Do not discard a viable existing session if cleanup cannot write. */ }
+    }
+    return user;
   } catch (e) {
     console.error('Failed to load user:', e);
     return null;
@@ -285,7 +254,7 @@ export async function loadUser() {
 export async function saveUser(user) {
   try {
     if (user) {
-      const jsonValue = JSON.stringify(user);
+      const jsonValue = JSON.stringify(sessionAccount(user));
       await AsyncStorage.setItem(USER_KEY, jsonValue);
     } else {
       await AsyncStorage.removeItem(USER_KEY);

@@ -127,3 +127,84 @@ test('Excel picker cancellation does not import anything', async () => {
   assert.equal(imported, false); assert.equal(picker.copyToCacheDirectory, true); assert.equal(picker.multiple, false);
   await dispose(tree);
 });
+
+test('backup restore requires a valid passphrase and explicit replacement confirmation', async () => {
+  let writes = 0;
+  const backup = { transactions: [{ id: 'a' }], wallets: [{ id: 'w' }], categories: [], budgets: null, rules: [] };
+  const { mocks } = nativeMocks({
+    '../utils/backup': {
+      MAX_BACKUP_BYTES: 5 * 1024 * 1024, MIN_BACKUP_PASSPHRASE_LENGTH: 12,
+      decryptBackup: async (_, password) => {
+        if (password !== 'correct test passphrase') throw new Error('Incorrect passphrase');
+        return backup;
+      },
+    },
+    'expo-file-system/legacy': {
+      getInfoAsync: async () => ({ exists: true, size: 2000 }),
+      readAsStringAsync: async () => 'encrypted backup',
+    },
+    'expo-sharing': {},
+    'expo-document-picker': { getDocumentAsync: async () => ({ canceled: false, assets: [{ name: 'export.checkpaisa', uri: 'file:///picked.checkpaisa' }] }) },
+  });
+  const { ProfileScreen } = loadModule('src/screens/ProfileScreen.js', mocks);
+  const tree = await mount(ProfileScreen, { onRestoreBackup: async (data) => { assert.equal(data, backup); writes += 1; } });
+  const press = (label) => act(async () => tree.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  const type = (value) => act(async () => tree.root.findByProps({ accessibilityLabel: 'Backup passphrase' }).props.onChangeText(value));
+  await press('Restore from backup');
+  await type('incorrect');
+  await press('Continue backup');
+  assert.equal(writes, 0);
+  assert.match(tree.root.findByProps({ accessibilityRole: 'alert' }).props.children, /Incorrect passphrase/);
+  await type('correct test passphrase');
+  await press('Continue backup');
+  assert.equal(writes, 0);
+  assert.match(tree.root.findByType('CustomAlertModal').props.title, /Replace current/);
+  await act(async () => tree.root.findByType('CustomAlertModal').props.onCancel());
+  assert.equal(writes, 0);
+  await press('Restore from backup');
+  await type('correct test passphrase');
+  await press('Continue backup');
+  await act(async () => tree.root.findByType('CustomAlertModal').props.onConfirm());
+  assert.equal(writes, 1);
+  assert.match(tree.root.findByType('CustomAlertModal').props.title, /Backup restored/);
+  await dispose(tree);
+});
+
+test('backup export confirms the passphrase before sharing the encrypted file', async () => {
+  let encrypted = 0, shared, written;
+  const { mocks } = nativeMocks({
+    '../utils/backup': {
+      MIN_BACKUP_PASSPHRASE_LENGTH: 12,
+      encryptBackup: async (backup, passphrase) => {
+        assert.equal(backup.transactions[0].id, 'record');
+        assert.equal(passphrase, 'a valid backup phrase');
+        encrypted += 1;
+        return 'sealed';
+      },
+    },
+    'expo-file-system/legacy': {
+      cacheDirectory: 'file:///cache/',
+      writeAsStringAsync: async (...args) => { written = args; },
+    },
+    'expo-sharing': { isAvailableAsync: async () => true, shareAsync: async (...args) => { shared = args; } },
+    'expo-document-picker': {},
+  });
+  const { ProfileScreen } = loadModule('src/screens/ProfileScreen.js', mocks);
+  const tree = await mount(ProfileScreen, { transactions: [{ id: 'record' }], onRestoreBackup: async () => {} });
+  const press = (label) => act(async () => tree.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  const type = (label, value) => act(async () => tree.root.findByProps({ accessibilityLabel: label }).props.onChangeText(value));
+  await press('Create encrypted backup');
+  await type('Backup passphrase', 'a valid backup phrase');
+  await type('Confirm backup passphrase', 'a different backup phrase');
+  await press('Continue backup');
+  assert.equal(encrypted, 0);
+  assert.match(tree.root.findByProps({ accessibilityRole: 'alert' }).props.children, /do not match/);
+  await type('Confirm backup passphrase', 'a valid backup phrase');
+  await press('Continue backup');
+  assert.equal(encrypted, 1);
+  assert.match(written[0], /\.checkpaisa$/);
+  assert.equal(written[1], 'sealed');
+  assert.equal(shared[0], written[0]);
+  assert.equal(tree.root.findAllByProps({ accessibilityLabel: 'Backup passphrase' }).length, 0);
+  await dispose(tree);
+});

@@ -13,9 +13,13 @@ export function applyTransactionSave(transactions, rules, transaction, rule, opt
     nextRules = [{ ...rule, ...(existing ? { lastProcessedDate: now.toISOString() } : {}) }, ...rules.filter((item) => item.id !== rule.id)];
   }
   if (transaction && (existing || !rule)) {
+    // Editing an imported transaction must not make the original workbook look new.
+    const updated = existing?.importSourceId
+      ? { ...transaction, importSourceId: existing.importSourceId }
+      : transaction;
     nextTransactions = existing
-      ? transactions.map((item) => item.id === transaction.id ? transaction : item)
-      : [transaction, ...transactions];
+      ? transactions.map((item) => item.id === transaction.id ? updated : item)
+      : [updated, ...transactions];
   }
   return { transactions: nextTransactions, rules: nextRules };
 }

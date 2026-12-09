@@ -20,7 +20,10 @@ async function app(initial = {}) {
     saveWallets: async () => {}, saveRecurringRules: async () => {}, saveTransactions: async () => {},
     deleteUserData: async () => {}, updateUserProfile: async () => ({ success: true }),
   };
-  const { mocks, alerts } = nativeMocks({ './src/utils/storage': storage, 'expo-status-bar': { StatusBar: 'StatusBar' } });
+  const { mocks, alerts } = nativeMocks({
+    './src/utils/storage': storage, 'expo-status-bar': { StatusBar: 'StatusBar' },
+    '@react-native-async-storage/async-storage': { getItem: async () => null },
+  });
   for (const name of screenNames) mocks[`./src/screens/${name}Screen`] = { [`${name}Screen`]: `${name}Screen` };
   let tick;
   const { default: App } = loadModule('App.js', mocks, { setInterval: (callback) => { tick = callback; return 1; }, clearInterval() {} });
@@ -91,5 +94,30 @@ test('removing an unused category also removes its budget limit', async () => {
   await act(async () => tree.root.findByType('ProfileScreen').props.onOpenManageCategories());
   await act(async () => tree.root.findByType('ManageCategoriesScreen').props.onUpdateCategories([{ name: 'Salary', type: 'Income' }]));
   assert.equal(Object.keys(records.at(-1).related.budgets).length, 0);
+  await dispose(tree);
+});
+
+test('restore replaces all ledger sections for the current profile in one persisted operation', async () => {
+  const old = { id: 'old', amount: 15 };
+  const { tree, records, storage } = await app({ transactions: [old] });
+  await act(async () => tree.root.findByType('HomeScreen').props.onNavigate('Profile'));
+  const restored = { transactions: [{ id: 'restored', amount: 30 }], rules: [],
+    categories: [{ name: 'Food', type: 'Expense' }], budgets: { Food: 200 },
+    wallets: [{ id: 'restored-wallet', name: 'Restored', isDefault: true }] };
+  const doRestore = () => tree.root.findByType('ProfileScreen').props.onRestoreBackup(restored);
+  const save = storage.saveLedger;
+  storage.saveLedger = async () => { throw new Error('Storage full'); };
+  await act(async () => { await assert.rejects(doRestore, /Storage full/); });
+  assert.equal(tree.root.findByType('ProfileScreen').props.transactions[0].id, 'old');
+  storage.saveLedger = save;
+  await act(async () => { await doRestore(); });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].email, 'guest@checkpaisa.app');
+  assert.equal(records[0].tx, restored.transactions);
+  assert.equal(records[0].rules, restored.rules);
+  assert.equal(records[0].related.wallets, restored.wallets);
+  assert.equal(records[0].related.categories, restored.categories);
+  assert.equal(records[0].related.budgets, restored.budgets);
+  assert.equal(tree.root.findByType('ProfileScreen').props.activeWalletId, 'restored-wallet');
   await dispose(tree);
 });

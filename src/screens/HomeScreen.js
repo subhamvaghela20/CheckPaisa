@@ -6,6 +6,7 @@ import { AppIcon } from '../components/AppIcon';
 import { VoiceMicButton } from '../components/VoiceMicButton';
 import { categories } from '../data/appData';
 import { formatTime, groupTransactionsByDate } from '../utils/date';
+import { summarizeMonthlyBudget } from '../utils/budget';
 import { green, styles } from '../styles/styles';
 
 export function HomeScreen({
@@ -59,23 +60,9 @@ export function HomeScreen({
   const hour = now.getHours();
   const greetingMessage = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
-  // Current calendar month expense calculation for Monthly Budget
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  const currentMonthExpense = walletTransactions
-    .filter((item) => {
-      if (item.type !== 'Expense') return false;
-      const d = new Date(item.createdAt);
-      return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-    })
-    .reduce((total, item) => total + item.amount, 0);
-
-  const totalBudget = Object.entries(budgets || {}).reduce((sum, [name, entry]) => {
-    const category = customCategories.find((item) => item.name === name);
-    const amount = Number(typeof entry === 'object' && entry !== null ? entry.amount : entry);
-    return category?.isActive !== false && entry?.isActive !== false && Number.isFinite(amount) ? sum + amount : sum;
-  }, 0);
+  const { totalSpent: currentMonthExpense, totalBudget } = summarizeMonthlyBudget(
+    transactions, budgets, displayCategories.filter((category) => category.type === 'Expense'), now,
+  );
   const budgetProgress = totalBudget > 0 ? Math.min((currentMonthExpense / totalBudget) * 100, 100) : 0;
 
   const navigate = (tab) => {
@@ -150,8 +137,8 @@ export function HomeScreen({
               <Text style={styles.darkHomeBudgetHint}>
                 {totalBudget > 0
                   ? currentMonthExpense > totalBudget
-                    ? '⚠️ Budget limit exceeded!'
-                    : `${Math.round(budgetProgress)}% of monthly budget used`
+                    ? '⚠️ All-wallet budget exceeded!'
+                    : `${Math.round(budgetProgress)}% used across all wallets`
                   : 'Tap to set category budgets'}
               </Text>
             </Pressable>
@@ -333,8 +320,8 @@ export function HomeScreen({
             <Text style={styles.budgetHint}>
               {totalBudget > 0
                 ? currentMonthExpense > totalBudget
-                  ? '⚠️ Budget limit exceeded!'
-                  : `${Math.round(budgetProgress)}% of monthly budget used`
+                  ? '⚠️ All-wallet budget exceeded!'
+                  : `${Math.round(budgetProgress)}% used across all wallets`
                 : 'Tap to set category budgets'}
             </Text>
           </Pressable>

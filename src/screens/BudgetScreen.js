@@ -5,10 +5,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../components/AppIcon';
 import { categories as defaultCategories } from '../data/appData';
 import { green, styles } from '../styles/styles';
+import { summarizeMonthlyBudget } from '../utils/budget';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, activeWalletId, darkMode = false, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
+export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, darkMode = false, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Budget');
   const currentDate = new Date();
@@ -16,39 +17,9 @@ export function BudgetScreen({ transactions = [], budgets = null, customCategori
   const selectedYear = currentDate.getFullYear();
   const selectedMonth = currentDate.getMonth();
 
-  const currentMonthExpenses = transactions.filter((t) => {
-    const d = new Date(t.createdAt);
-    return d.getFullYear() === selectedYear && d.getMonth() === selectedMonth && t.type === 'Expense' && (!activeWalletId || !t.walletId || t.walletId === activeWalletId);
-  });
-
   const expenseCategories = (customCategories && customCategories.length > 0 ? customCategories : defaultCategories).filter((c) => c.type === 'Expense');
   const hasBudgetSet = Boolean(budgets && Object.keys(budgets).length > 0);
-
-  const getBudgetInfo = (bEntry) => {
-    if (!bEntry) return { limit: 0, isActive: true };
-    if (typeof bEntry === 'object' && bEntry !== null) {
-      return { limit: Number(bEntry.amount || 0), isActive: bEntry.isActive !== false };
-    }
-    return { limit: Number(bEntry || 0), isActive: true };
-  };
-
-  const categoryBudgets = expenseCategories
-    .map((cat) => {
-      const bInfo = getBudgetInfo(budgets && budgets[cat.name]);
-      const isCatActive = cat.isActive !== false;
-      const isBudgetActive = bInfo.isActive && isCatActive;
-      const budgetLimit = isBudgetActive ? bInfo.limit : 0;
-      const spent = currentMonthExpenses
-        .filter((t) => t.category === cat.name)
-        .reduce((sum, t) => sum + t.amount, 0);
-      const isExceeded = budgetLimit > 0 && spent > budgetLimit;
-      const percentage = budgetLimit > 0 ? Math.round((spent / budgetLimit) * 100) : 0;
-      return { ...cat, budget: budgetLimit, spent, isExceeded, percentage, isBudgetActive };
-    })
-    .filter((cat) => cat.budget > 0 || cat.spent > 0);
-
-  const totalBudget = categoryBudgets.reduce((sum, c) => sum + c.budget, 0);
-  const totalSpent = currentMonthExpenses.reduce((sum, tx) => sum + tx.amount, 0);
+  const { categoryBudgets, totalBudget, totalSpent } = summarizeMonthlyBudget(transactions, budgets, expenseCategories, currentDate);
   const exceededList = categoryBudgets.filter((c) => c.isExceeded);
   const topExceeded = exceededList[0];
 
@@ -109,7 +80,7 @@ export function BudgetScreen({ transactions = [], budgets = null, customCategori
 
             {/* Total Budget Summary Row */}
             <View style={styles.budgetTotalSummaryRow}>
-              <Text style={[styles.budgetTotalLabel, darkMode && { color: '#94A3B8' }]}>All spending / active limits</Text>
+              <Text style={[styles.budgetTotalLabel, darkMode && { color: '#94A3B8' }]}>All wallets / active limits</Text>
               <Text style={[styles.budgetTotalValues, darkMode && { color: '#10B981' }]}>
                 ₹{totalSpent.toLocaleString('en-IN')} / ₹{totalBudget.toLocaleString('en-IN')}
               </Text>

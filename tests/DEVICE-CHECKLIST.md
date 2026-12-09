@@ -16,6 +16,13 @@ Automated tests use mocked native components and storage. They exercise React ev
 - Rename the account email and sign in again. Delete a test account and recreate it with the same email. Old recurring schedules must not return.
 - Delete a secondary wallet and verify its entries and schedules move to a remaining wallet. Reset a test account and confirm its schedules are cleared.
 
+## Offline-first release checks
+
+- **Existing local sign-in:** Before upgrading, create a test local profile with transactions. Upgrade without uninstalling, confirm the current session and data still work, then sign out and sign back in using the same credentials. Verify guest mode and check that Password Help does not promise an email. Use a native build so secure storage is exercised.
+- **App Lock:** Verify it is off on a clean install. Turn it on using Android fingerprint/device PIN or iOS Face ID/device passcode. Background and reopen with a form or modal open, cancel unlock, retry, then confirm the previous screen and edits remain. Verify disabling also requires device authentication.
+- **Backup:** In Profile, create a password-protected backup with wallets, transactions, custom categories, budgets and recurring schedules. Save it via the OS share sheet, move it to a test device, and pick it in Restore. Wrong passphrase, cancellation and invalid files must leave data untouched. Confirm the replacement and verify all five sections. Check light/dark mode, large text, loading, picker, and performance on a real phone.
+- **Budget and import:** Spend against a shared category in two test wallets. Both budget views must show the same combined month total regardless of the active wallet; Home balance/history remain wallet-specific. Import an Excel file with two legitimate identical-looking rows and no IDs; both entries must be kept, and importing the same file again must add none.
+
 ## Excel format
 
 Export produces a genuine `.xlsx` workbook with a `Transactions` sheet. Required import headers are `Type`, `Category`, `Amount`, and `Date`, starting in row 1 at A1. Optional columns are `ID`, `Notes`, `Wallet ID`, and `Recurring Rule ID`.

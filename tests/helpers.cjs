@@ -41,6 +41,8 @@ function nativeMocks(extra = {}) {
     'react-native': rn,
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }), SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView' },
     '@react-native-community/datetimepicker': { __esModule: true, default: 'DateTimePicker' },
+    'expo-crypto': {},
+    'expo-local-authentication': {},
     'expo-linear-gradient': { LinearGradient: 'LinearGradient' },
     '../components/AppIcon': { AppIcon: 'AppIcon' },
     '../components/CustomAlertModal': { CustomAlertModal: 'CustomAlertModal' },

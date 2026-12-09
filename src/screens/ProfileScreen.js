@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportTransactionsExcel, importTransactionsExcel, EXCEL_MIME, MAX_EXCEL_BYTES } from '../utils/excel';
+import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES, MIN_BACKUP_PASSPHRASE_LENGTH } from '../utils/backup';
 import { ruleStatus } from '../utils/recurringProcessor';
 import { AppIcon } from '../components/AppIcon';
 import { CustomAlertModal } from '../components/CustomAlertModal';
@@ -38,6 +39,10 @@ export function ProfileScreen({
   onLogout,
   onDeleteAccount,
   onImportTransactions,
+  onRestoreBackup,
+  appLockEnabled = false,
+  appLockUpdating = false,
+  onToggleAppLock,
   onResetAllData,
   onAdd,
   onNavigate,
@@ -54,6 +59,11 @@ export function ProfileScreen({
   const [showAppearanceModal, setShowAppearanceModal] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const fileBusyRef = useRef(false);
+  const [backupDialog, setBackupDialog] = useState(null);
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [backupConfirmation, setBackupConfirmation] = useState('');
+  const [backupError, setBackupError] = useState('');
+
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAddWalletModal, setShowAddWalletModal] = useState(false);
@@ -171,6 +181,103 @@ export function ProfileScreen({
     } finally { fileBusyRef.current = false; setFileBusy(false); }
   };
 
+  const closeBackupDialog = (force = false) => {
+    if (!force && fileBusyRef.current) return;
+    Keyboard.dismiss();
+    setBackupDialog(null);
+    setBackupPassphrase('');
+    setBackupConfirmation('');
+    setBackupError('');
+  };
+
+  const pickBackup = async () => {
+    if (fileBusyRef.current) return;
+    fileBusyRef.current = true;
+    setFileBusy(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
+      if (picked.canceled) return;
+      const file = picked.assets?.[0];
+      const info = file?.uri && await FileSystem.getInfoAsync(file.uri);
+      if (!info?.exists || info.isDirectory || !/\.checkpaisa$/i.test(file.name || '') ||
+          Number(file.size || 0) > MAX_BACKUP_BYTES || Number(info.size || 0) > MAX_BACKUP_BYTES) {
+        throw new Error('Choose a CheckPaisa backup (.checkpaisa) no larger than 5 MB.');
+      }
+      setBackupError('');
+      setBackupDialog({ mode: 'restore', uri: file.uri });
+    } catch (error) {
+      showAlert({ title: 'Could not open backup', message: error.message || 'Choose a valid CheckPaisa backup file.' });
+    } finally {
+      fileBusyRef.current = false;
+      setFileBusy(false);
+    }
+  };
+
+  const restoreConfirmed = async (backup) => {
+    if (fileBusyRef.current) return;
+    fileBusyRef.current = true;
+    setFileBusy(true);
+    try {
+      await onRestoreBackup(backup);
+      showAlert({ title: 'Backup restored', message: 'Your transactions, wallets, categories, budgets, and recurring schedules have been restored.', icon: '✅' });
+    } catch (error) {
+      showAlert({ title: 'Could not restore backup', message: error.message || 'Check device storage and try again.' });
+    } finally {
+      fileBusyRef.current = false;
+      setFileBusy(false);
+    }
+  };
+
+  const submitBackupPassphrase = async () => {
+    if (!backupDialog || fileBusyRef.current) return;
+    const creating = backupDialog.mode === 'export';
+    if (!backupPassphrase || (creating && backupPassphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH)) {
+      setBackupError(creating ? `Use at least ${MIN_BACKUP_PASSPHRASE_LENGTH} characters.` : 'Enter the passphrase you used to create the backup.');
+      return;
+    }
+    if (creating && backupPassphrase !== backupConfirmation) {
+      setBackupError('The passphrases do not match.');
+      return;
+    }
+    Keyboard.dismiss();
+    setBackupError('');
+    fileBusyRef.current = true;
+    setFileBusy(true);
+    let fileUri;
+    try {
+      if (creating) {
+        if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is unavailable on this device.');
+        const content = await encryptBackup({ transactions, wallets, categories, budgets, rules: recurringRules }, backupPassphrase);
+        fileUri = `${FileSystem.cacheDirectory}checkpaisa-backup-${Date.now()}.checkpaisa`;
+        await FileSystem.writeAsStringAsync(fileUri, content);
+        // Keep the result in cache so the receiving app can complete its copy.
+        await Sharing.shareAsync(fileUri, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Save encrypted CheckPaisa backup' });
+        closeBackupDialog(true);
+      } else {
+        const info = await FileSystem.getInfoAsync(backupDialog.uri);
+        if (!info.exists || info.isDirectory || Number(info.size || 0) > MAX_BACKUP_BYTES) {
+          throw new Error('This backup is unavailable or larger than 5 MB.');
+        }
+        const content = await FileSystem.readAsStringAsync(backupDialog.uri);
+        const backup = await decryptBackup(content, backupPassphrase);
+        closeBackupDialog(true);
+        showAlert({
+          title: 'Replace current CheckPaisa data?',
+          message: `This backup contains ${backup.transactions.length} transaction(s) and ${backup.wallets.length} wallet(s). Restoring replaces the current profile's transactions, wallets, categories, budgets, and recurring schedules. It does not change your login or app lock. Create a backup of your current data first if you need to keep it.`,
+          confirmText: 'Replace & restore',
+          cancelText: 'Cancel',
+          isDestructive: true,
+          onConfirm: () => restoreConfirmed(backup),
+        });
+      }
+    } catch (error) {
+      setBackupError(error.message || 'Could not process this backup. Please try again.');
+    } finally {
+      fileBusyRef.current = false;
+      setFileBusy(false);
+    }
+  };
+
   const handleConfirmLogout = () => {
     showAlert({
       title: 'Log Out',
@@ -260,6 +367,19 @@ export function ProfileScreen({
             </Pressable>
 
             <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+
+            {!!onToggleAppLock && <>
+              <View style={styles.profileRowItem}>
+                <View style={[styles.profileRowIconTile, { backgroundColor: darkMode ? 'rgba(22,163,74,0.2)' : '#F0FDF4' }]}>
+                  <AppIcon name="lock" color="#16A34A" size={18} />
+                </View>
+                <Text style={rowLabelStyle}>App Lock</Text>
+                <Switch value={appLockEnabled} disabled={appLockUpdating}
+                  accessibilityLabel="App Lock" accessibilityHint="Uses the phone's screen lock to unlock CheckPaisa"
+                  onValueChange={onToggleAppLock} trackColor={{ false: '#CBD5E1', true: '#10B981' }} />
+              </View>
+              <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+            </>}
 
             {/* Notifications Row */}
             <View style={styles.profileRowItem}>
@@ -369,6 +489,27 @@ export function ProfileScreen({
 
             <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
 
+            {!!onRestoreBackup && <>
+              <Pressable style={styles.profileRowItem} disabled={fileBusy} accessibilityRole="button"
+                accessibilityLabel="Create encrypted backup" onPress={() => setBackupDialog({ mode: 'export' })}>
+                <View style={[styles.profileRowIconTile, { backgroundColor: darkMode ? 'rgba(37,99,235,0.2)' : '#EFF6FF' }]}>
+                  <AppIcon name="report" color="#2563EB" size={18} />
+                </View>
+                <Text style={rowLabelStyle}>Create encrypted backup</Text>
+                <Text style={styles.profileRowChevron}>›</Text>
+              </Pressable>
+              <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+              <Pressable style={styles.profileRowItem} disabled={fileBusy} accessibilityRole="button"
+                accessibilityLabel="Restore from backup" onPress={pickBackup}>
+                <View style={[styles.profileRowIconTile, { backgroundColor: darkMode ? 'rgba(22,163,74,0.2)' : '#F0FDF4' }]}>
+                  <AppIcon name="report" color="#16A34A" size={18} />
+                </View>
+                <Text style={rowLabelStyle}>Restore from backup</Text>
+                <Text style={styles.profileRowChevron}>›</Text>
+              </Pressable>
+              <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+            </>}
+
             {/* Reset All Data */}
             <Pressable style={styles.profileRowItem} onPress={handleConfirmReset}>
               <View style={[styles.profileRowIconTile, { backgroundColor: '#FEF2F2' }]}>
@@ -411,6 +552,41 @@ export function ProfileScreen({
           </Text>
         </View>
       </ScrollView>
+
+      {!!backupDialog && <Modal visible transparent animationType="fade" onRequestClose={() => closeBackupDialog()}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
+          <View style={[styles.currencyModalCard, { width: '92%', maxHeight: '90%' }, darkMode && { backgroundColor: '#152A20' }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+              <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>
+                {backupDialog.mode === 'export' ? 'Create encrypted backup' : 'Unlock backup'}
+              </Text>
+              <Text style={{ color: darkMode ? '#CBD5E1' : '#475569', marginBottom: 12 }}>
+                {backupDialog.mode === 'export'
+                  ? `Choose a passphrase of at least ${MIN_BACKUP_PASSPHRASE_LENGTH} characters. You’ll need it to restore this file. CheckPaisa cannot recover it.`
+                  : 'Enter the passphrase used to create the file. You’ll review the restore before any data changes.'}
+              </Text>
+              <TextInput value={backupPassphrase} onChangeText={setBackupPassphrase}
+                accessibilityLabel="Backup passphrase" placeholder="Passphrase" placeholderTextColor="#64748B"
+                autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!fileBusy}
+                style={[styles.addCatInput, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]} />
+              {backupDialog.mode === 'export' && <TextInput value={backupConfirmation} onChangeText={setBackupConfirmation}
+                accessibilityLabel="Confirm backup passphrase" placeholder="Confirm passphrase" placeholderTextColor="#64748B"
+                autoCapitalize="none" autoCorrect={false} secureTextEntry editable={!fileBusy}
+                style={[styles.addCatInput, { marginTop: 10 }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]} />}
+              {!!backupError && <Text accessibilityRole="alert" style={{ color: darkMode ? '#FCA5A5' : '#B91C1C', marginTop: 8 }}>{backupError}</Text>}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                <Pressable accessibilityRole="button" disabled={fileBusy} style={styles.addCatCancelBtn} onPress={() => closeBackupDialog()}>
+                  <Text style={styles.addCatCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Continue backup" disabled={fileBusy}
+                  style={[styles.addCatSaveBtn, fileBusy && { opacity: 0.6 }]} onPress={submitBackupPassphrase}>
+                  <Text style={styles.addCatSaveText}>{fileBusy ? 'Please wait…' : backupDialog.mode === 'export' ? 'Save backup' : 'Review restore'}</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>}
 
       {/* Edit Profile Popup Modal */}
       <Modal visible={showEditProfileModal} transparent animationType="fade" onRequestClose={() => setShowEditProfileModal(false)}>

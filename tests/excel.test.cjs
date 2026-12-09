@@ -43,3 +43,54 @@ test('rows without IDs get repeatable identifiers', () => {
   const file = workbook([['Type', 'Category', 'Amount', 'Date'], ['Expense', 'Food', 2, '2026-09-01']]);
   assert.equal(importTransactionsExcel(file).transactions[0].id, importTransactionsExcel(file).transactions[0].id);
 });
+
+test('first import keeps both identical no-ID expenses; subsequent imports skip both', () => {
+  const { dedupeImportedTransactions } = require('../src/utils/importDedup.js');
+  const row = ['Expense', 'Food', 50, '2026-09-01'];
+  const file = workbook([['Type', 'Category', 'Amount', 'Date'], row, row]);
+  const wallets = [{ id: 'w1' }, { id: 'w2' }];
+  const imported = importTransactionsExcel(file, { wallets, activeWalletId: 'w1' }).transactions;
+  const first = dedupeImportedTransactions([], imported);
+  assert.equal(first.length, 2);
+  assert.notEqual(first[0].id, first[1].id);
+  assert.notEqual(first[0].importSourceId, first[1].importSourceId);
+  assert.deepEqual(dedupeImportedTransactions(first, importTransactionsExcel(file, { wallets, activeWalletId: 'w1' }).transactions), []);
+  assert.deepEqual(dedupeImportedTransactions(first, importTransactionsExcel(file, { wallets, activeWalletId: 'w2' }).transactions), []);
+});
+
+test('an old import ID is recognized and previously lost duplicate rows can be recovered', () => {
+  const { dedupeImportedTransactions } = require('../src/utils/importDedup.js');
+  const row = ['Expense', 'Food', 50, '2026-09-01'];
+  const file = workbook([['Type', 'Category', 'Amount', 'Date'], row, row]);
+  const imported = importTransactionsExcel(file).transactions;
+  const { importSourceId, ...oldEntry } = imported[0];
+  let legacyHash = 2166136261;
+  for (const char of JSON.stringify([oldEntry.type, oldEntry.category, oldEntry.amount, oldEntry.createdAt, oldEntry.note, oldEntry.walletId])) {
+    legacyHash = Math.imul(legacyHash ^ char.charCodeAt(0), 16777619);
+  }
+  oldEntry.id = `import_${(legacyHash >>> 0).toString(16)}`;
+  assert.deepEqual(dedupeImportedTransactions([oldEntry], imported), [imported[1]]);
+});
+
+test('explicit Excel IDs are still deduplicated', () => {
+  const { dedupeImportedTransactions } = require('../src/utils/importDedup.js');
+  const file = workbook([['ID', 'Type', 'Category', 'Amount', 'Date'],
+    ['explicit', 'Expense', 'Food', 50, '2026-09-01'],
+    ['explicit', 'Expense', 'Food', 50, '2026-09-01']]);
+  const imported = importTransactionsExcel(file).transactions;
+  assert.equal(dedupeImportedTransactions([], imported).length, 1);
+  assert.deepEqual(dedupeImportedTransactions([imported[0]], imported), []);
+});
+
+test('reimport after editing a transaction and switching wallets does not duplicate it', () => {
+  const { applyTransactionSave } = require('../src/utils/ledger.js');
+  const { dedupeImportedTransactions } = require('../src/utils/importDedup.js');
+  const file = workbook([['Type', 'Category', 'Amount', 'Date'], ['Expense', 'Food', 50, '2026-09-01']]);
+  const wallets = [{ id: 'w1' }, { id: 'w2' }];
+  const initial = importTransactionsExcel(file, { wallets, activeWalletId: 'w1' }).transactions;
+  const { importSourceId, ...edited } = initial[0];
+  const { transactions } = applyTransactionSave(initial, [], { ...edited, amount: 55 }, null);
+  assert.equal(transactions[0].amount, 55);
+  assert.equal(transactions[0].importSourceId, importSourceId);
+  assert.deepEqual(dedupeImportedTransactions(transactions, importTransactionsExcel(file, { wallets, activeWalletId: 'w2' }).transactions), []);
+});
