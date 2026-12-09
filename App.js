@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler } from 'react-native';
+import { Alert, AppState, BackHandler, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { categories as defaultCategories } from './src/data/appData';
 import { AdvancedReportsScreen } from './src/screens/AdvancedReportsScreen';
 import { BudgetScreen } from './src/screens/BudgetScreen';
@@ -74,6 +75,11 @@ export default function App() {
   };
   const [budgets, setBudgets] = useState(null);
   const [currency, setCurrency] = useState('INR (₹)');
+  const [appearance, setAppearance] = useState('system');
+  const systemColorScheme = useColorScheme();
+  const darkHome = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
+  const appearanceChanged = useRef(false);
+  const appearanceWrites = useRef(Promise.resolve());
   const [notifications, setNotifications] = useState(true);
   const [customCategories, setCustomCategories] = useState(defaultCategories);
   const [user, setUser] = useState({ name: 'Siddharajsinh', email: 'siddharajsinh@example.com' });
@@ -181,6 +187,11 @@ export default function App() {
   useEffect(() => {
     let canceled = false;
     (async () => {
+      const storedAppearance = await AsyncStorage.getItem('@checkpaisa_appearance').catch(() => null);
+      const legacyTheme = storedAppearance ? null : await AsyncStorage.getItem('@checkpaisa_dark_home').catch(() => null);
+      if (!canceled && !appearanceChanged.current) {
+        setAppearance(['system', 'light', 'dark'].includes(storedAppearance) ? storedAppearance : legacyTheme === 'true' ? 'dark' : legacyTheme === 'false' ? 'light' : 'system');
+      }
       const storedUser = await loadUser();
       if (canceled) return;
       if (storedUser?.email) {
@@ -505,6 +516,7 @@ export default function App() {
       case SCREENS.HOME:
         return (
           <HomeScreen
+            darkMode={darkHome}
             transactions={transactions}
             budgets={budgets}
             user={user}
@@ -522,6 +534,7 @@ export default function App() {
         return (
           <ReportsScreen
             transactions={transactions}
+            darkMode={darkHome}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
             onAdd={() => pushScreen(SCREENS.ADD)}
@@ -534,6 +547,7 @@ export default function App() {
         return (
           <AdvancedReportsScreen
             transactions={transactions}
+            darkMode={darkHome}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
             onBack={popScreen}
@@ -544,6 +558,7 @@ export default function App() {
         return (
           <BudgetScreen
             transactions={transactions}
+            darkMode={darkHome}
             budgets={budgets}
             customCategories={customCategories}
             activeWalletId={activeWalletId}
@@ -554,10 +569,18 @@ export default function App() {
           />
         );
       case SCREENS.EDIT_BUDGET:
-        return <EditBudgetScreen budgets={budgets} categories={customCategories} onBack={popScreen} onSaveBudgets={handleSaveBudgets} />;
+        return <EditBudgetScreen budgets={budgets} categories={customCategories} darkMode={darkHome} onBack={popScreen} onSaveBudgets={handleSaveBudgets} />;
       case SCREENS.PROFILE:
         return (
           <ProfileScreen
+            darkHome={darkHome}
+            appearance={appearance}
+            onSelectAppearance={(value) => {
+              appearanceChanged.current = true;
+              setAppearance(value);
+              appearanceWrites.current = appearanceWrites.current.catch(() => {}).then(() => AsyncStorage.setItem('@checkpaisa_appearance', value));
+              appearanceWrites.current.catch(() => {});
+            }}
             user={user}
             categories={customCategories}
             transactions={transactions}
@@ -595,6 +618,7 @@ export default function App() {
       case SCREENS.MANAGE_CATEGORIES:
         return (
           <ManageCategoriesScreen
+            darkMode={darkHome}
             customCategories={customCategories}
             transactions={transactions}
             recurringRules={recurringRules}
@@ -605,6 +629,7 @@ export default function App() {
       case SCREENS.MANAGE_RECURRING:
         return (
           <ManageRecurringScreen
+            darkMode={darkHome}
             recurringRules={recurringRules}
             categories={customCategories}
             onClose={popScreen}
@@ -619,6 +644,7 @@ export default function App() {
       case SCREENS.ADD:
         return (
           <TransactionFormScreen
+            darkMode={darkHome}
             recurringRules={recurringRules}
             categories={customCategories}
             wallets={wallets}
@@ -632,6 +658,7 @@ export default function App() {
           return (
             <TransactionDetailsScreen
               transaction={selectedTransaction}
+              darkMode={darkHome}
               categories={customCategories}
               onBack={popScreen}
               onEdit={() => pushScreen(SCREENS.EDIT)}
@@ -645,6 +672,7 @@ export default function App() {
           return (
             <TransactionFormScreen
               transaction={selectedTransaction}
+              darkMode={darkHome}
               recurringRules={recurringRules}
               categories={customCategories}
               wallets={wallets}
@@ -658,6 +686,7 @@ export default function App() {
       default:
         return (
           <HomeScreen
+            darkMode={darkHome}
             transactions={transactions}
             budgets={budgets}
             user={user}
@@ -681,8 +710,9 @@ export default function App() {
     currentScreen === SCREENS.EDIT_BUDGET ||
     currentScreen === SCREENS.MANAGE_CATEGORIES;
 
-  const statusBarStyle = isHeroGreen ? 'light' : 'dark';
-  const rootBg = isHeroGreen
+  const darkReports = darkHome && (currentScreen === SCREENS.REPORTS || currentScreen === SCREENS.ADVANCED_REPORTS || currentScreen === SCREENS.BUDGET || currentScreen === SCREENS.PROFILE || currentScreen === SCREENS.MANAGE_RECURRING);
+  const statusBarStyle = isHeroGreen || (darkHome && currentScreen === SCREENS.DETAILS) || darkReports ? 'light' : 'dark';
+  const rootBg = darkHome && currentScreen === SCREENS.HOME ? '#102A21' : darkHome && (currentScreen === SCREENS.ADD || currentScreen === SCREENS.EDIT || currentScreen === SCREENS.EDIT_BUDGET || currentScreen === SCREENS.MANAGE_CATEGORIES) ? '#0B2E21' : darkReports || (darkHome && currentScreen === SCREENS.DETAILS) ? '#040C08' : isHeroGreen
     ? (currentScreen === SCREENS.HOME ? '#0FBD89' : '#10B981')
     : '#F8FAFC';
 

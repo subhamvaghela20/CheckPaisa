@@ -25,8 +25,7 @@ function describeArc(x, y, radius, startAngle, endAngle) {
   return ['M', start.x, start.y, 'A', radius, radius, 0, largeArcFlag, 0, end.x, end.y].join(' ');
 }
 
-export function ReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, onAdd, onOpenTransaction, onOpenAdvanced, onNavigate }) {
-  const darkMode = false;
+export function ReportsScreen({ transactions = [], customCategories = defaultCategories, activeWalletId, darkMode = false, onAdd, onOpenTransaction, onOpenAdvanced, onNavigate }) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Reports');
   const [reportTab, setReportTab] = useState('breakdown');
@@ -243,7 +242,7 @@ export function ReportsScreen({ transactions = [], customCategories = defaultCat
                       ) : null}
                     </View>
                     <Text style={styles.transactionRowSub}>{formatTransactionDateTime(transaction.createdAt)}</Text>
-                    {transaction.note ? <Text style={styles.transactionRowNote}>{transaction.note}</Text> : null}
+                    {transaction.note ? <Text style={[styles.transactionRowNote, darkMode && { color: '#CBD5E1' }]}>{transaction.note}</Text> : null}
                   </View>
                   <Text style={[styles.transactionAmount, transaction.type === 'Income' && styles.incomeAmount]}>
                     {transaction.type === 'Expense' ? '-' : '+'}₹{transaction.amount.toLocaleString('en-IN')}
@@ -256,22 +255,7 @@ export function ReportsScreen({ transactions = [], customCategories = defaultCat
       </ScrollView>
 
       {/* Bottom Navigation */}
-      {darkMode ? (
-        <View style={[styles.darkHomeNavContainer, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
-          {[
-            ['Home', 'home'],
-            ['Reports', 'report'],
-            ['Budget', 'budget'],
-            ['Profile', 'user'],
-          ].map(([label, icon]) => (
-            <Pressable key={label} style={styles.navItem} onPress={() => navigate(label)}>
-              <AppIcon name={icon} color={activeTab === label ? '#10B981' : '#64748B'} size={23} />
-              <Text style={[styles.navLabel, activeTab === label && { color: '#10B981', fontWeight: '800' }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
+        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }, darkMode && { backgroundColor: '#10241A' }]}>
           {[
             ['Home', 'home'],
             ['Reports', 'report'],
@@ -284,7 +268,6 @@ export function ReportsScreen({ transactions = [], customCategories = defaultCat
             </Pressable>
           ))}
         </View>
-      )}
 
       {/* Floating Add Button */}
       <Pressable style={({ pressed }) => [styles.floatingButton, { bottom: 80 + insets.bottom }, pressed && styles.pressedButton]} onPress={onAdd}>

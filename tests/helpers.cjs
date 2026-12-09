@@ -30,6 +30,7 @@ function nativeMocks(extra = {}) {
   const alerts = [];
   const rn = Object.fromEntries(['View', 'Text', 'Pressable', 'TextInput', 'ScrollView', 'Switch', 'Modal', 'KeyboardAvoidingView', 'SafeAreaView', 'FlatList', 'ActivityIndicator'].map((name) => [name, name]));
   Object.assign(rn, {
+    useColorScheme: () => 'light',
     Platform: { OS: 'android' }, Alert: { alert: (...args) => alerts.push(args) },
     Keyboard: { addListener: () => ({ remove() {} }), dismiss() {} },
     BackHandler: { addEventListener: () => ({ remove() {} }) },

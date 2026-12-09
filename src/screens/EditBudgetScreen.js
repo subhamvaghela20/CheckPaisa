@@ -5,8 +5,7 @@ import { AppIcon } from '../components/AppIcon';
 import { categories as defaultCategories } from '../data/appData';
 import { green, styles } from '../styles/styles';
 
-export function EditBudgetScreen({ budgets: budgetsProp, categories = defaultCategories, onBack, onSaveBudgets }) {
-  const darkMode = false;
+export function EditBudgetScreen({ budgets: budgetsProp, categories = defaultCategories, darkMode = false, onBack, onSaveBudgets }) {
   const budgets = budgetsProp || {};
   const insets = useSafeAreaInsets();
   const expenseCategories = (categories?.length > 0 ? categories : defaultCategories).filter((c) => c.type === 'Expense');

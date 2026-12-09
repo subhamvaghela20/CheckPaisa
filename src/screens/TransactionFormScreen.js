@@ -13,10 +13,10 @@ export function TransactionFormScreen({
   categories = defaultCategories,
   wallets = [],
   activeWalletId = 'default_wallet',
+  darkMode = false,
   onClose,
   onSave,
 }) {
-  const darkMode = false;
   const insets = useSafeAreaInsets();
   const editing = Boolean(transaction);
   const editingRule = Boolean(transaction?.frequency && transaction?.fromDate);
@@ -238,7 +238,7 @@ export function TransactionFormScreen({
           </View>
         </View>
         <View style={[styles.formPanel, { flex: 0, flexGrow: 1, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16 }, darkMode && { backgroundColor: '#091510' }]}>
-            <View style={[styles.typeToggle, darkMode && { backgroundColor: '#040C08', borderColor: 'rgba(16,185,129,0.2)', borderWidth: 1 }]}>
+            <View style={[styles.typeToggle, darkMode && { backgroundColor: '#040C08' }]}>
               <Pressable style={[styles.typeOption, type === 'Expense' && (darkMode ? { backgroundColor: '#EF4444' } : styles.selectedType)]} onPress={() => handleTypeChange('Expense')}>
                 <Text style={[styles.typeText, type === 'Expense' && (darkMode ? { color: '#FFF', fontWeight: '800' } : styles.expenseTypeText)]}>Expense</Text>
               </Pressable>
@@ -258,7 +258,7 @@ export function TransactionFormScreen({
                     <Text style={[styles.dateTimeValue, darkMode && { color: '#FFF' }]}>{formatTime(transactionDate)}</Text>
                   </Pressable>
                 </View>
-                {pickerMode && <DateTimePicker value={transactionDate} mode={pickerMode} display="default" onChange={updateDate} />}
+                {pickerMode && <DateTimePicker value={transactionDate} mode={pickerMode} display="default" themeVariant={darkMode ? 'dark' : 'light'} onChange={updateDate} />}
               </>
             )}
 
@@ -491,6 +491,7 @@ export function TransactionFormScreen({
                         value={recurringPickerMode === 'fromDate' ? recurringFromDate : recurringToDate}
                         mode="date"
                         display="default"
+                        themeVariant={darkMode ? 'dark' : 'light'}
                         onChange={updateRecurringDate}
                       />
                     )}

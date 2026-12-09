@@ -10,6 +10,7 @@ export function CustomAlertModal({
   confirmText = 'OK',
   cancelText,
   isDestructive = false,
+  darkMode = false,
   onConfirm,
   onCancel,
 }) {
@@ -19,7 +20,7 @@ export function CustomAlertModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel || onConfirm}>
       <Pressable style={styles.backdrop} onPress={onCancel || onConfirm}>
         <Pressable
-          style={[styles.card, styles.lightCard]}
+          style={[styles.card, styles.lightCard, darkMode && { backgroundColor: '#152A20', borderColor: '#285443' }]}
           onPress={(e) => e.stopPropagation()}
         >
           {/* Top Icon Circle */}
@@ -28,16 +29,16 @@ export function CustomAlertModal({
           </View>
 
           {/* Alert Name (Title) */}
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, darkMode && { color: '#FFF' }]}>{title}</Text>
 
           {/* Description */}
-          {message ? <Text style={styles.message}>{message}</Text> : null}
+          {message ? <Text style={[styles.message, darkMode && { color: '#CBD5E1' }]}>{message}</Text> : null}
 
           {/* Buttons Group */}
           <View style={styles.buttonGroup}>
             {cancelText ? (
-              <Pressable style={[styles.button, styles.cancelButton]} onPress={onCancel}>
-                <Text style={styles.cancelButtonText}>{cancelText}</Text>
+              <Pressable style={[styles.button, styles.cancelButton, darkMode && { backgroundColor: '#30483A' }]} onPress={onCancel}>
+                <Text style={[styles.cancelButtonText, darkMode && { color: '#F1F5F9' }]}>{cancelText}</Text>
               </Pressable>
             ) : null}
 

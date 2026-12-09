@@ -25,6 +25,9 @@ export function ProfileScreen({
   budgets = null,
   currency = 'INR (₹)',
   onSelectCurrency,
+  darkHome = false,
+  appearance = 'system',
+  onSelectAppearance,
   notifications = true,
   onToggleNotifications,
   onOpenEditBudget,
@@ -45,9 +48,10 @@ export function ProfileScreen({
   onRenameWallet,
   onDeleteWallet,
 }) {
-  const darkMode = false;
+  const darkMode = darkHome;
   const [activeTab, setActiveTab] = useState('Profile');
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [showAppearanceModal, setShowAppearanceModal] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const fileBusyRef = useRef(false);
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
@@ -212,7 +216,7 @@ export function ProfileScreen({
     });
   };
 
-  const cardStyle = darkMode ? styles.darkProfileCard : styles.profileCard;
+  const cardStyle = [styles.profileCard, darkMode && { backgroundColor: '#152A20' }];
   const rowLabelStyle = darkMode ? styles.darkProfileRowLabel : styles.profileRowLabel;
   const sectionHeadingStyle = darkMode ? styles.darkProfileSectionHeading : styles.profileSectionHeading;
 
@@ -270,6 +274,18 @@ export function ProfileScreen({
                 thumbColor="#FFFFFF"
               />
             </View>
+
+            <View style={[styles.profileDivider, darkMode && { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
+            <Pressable style={styles.profileRowItem} onPress={() => setShowAppearanceModal(true)} accessibilityRole="button" accessibilityLabel="Appearance" accessibilityHint="Choose system default, light or dark">
+              <View style={[styles.profileRowIconTile, { backgroundColor: '#EEF2FF' }]}>
+                <Text style={{ fontSize: 18 }}>🌙</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.profileRowLabel, darkMode && { color: '#FFF' }]}>Appearance</Text>
+                <Text style={[styles.profileRowValue, darkMode && { color: '#CBD5E1' }]}>{appearance === 'system' ? 'System default' : appearance === 'dark' ? 'Dark' : 'Light'}</Text>
+              </View>
+              <Text style={styles.profileRowChevron}>›</Text>
+            </Pressable>
           </View>
         </View>
 
@@ -399,19 +415,19 @@ export function ProfileScreen({
       {/* Edit Profile Popup Modal */}
       <Modal visible={showEditProfileModal} transparent animationType="fade" onRequestClose={() => setShowEditProfileModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
-          <Pressable style={darkMode ? styles.darkEditProfileModalCard : styles.currencyModalCard} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.currencyModalCard, darkMode && { backgroundColor: '#152A20' }]} onPress={(e) => e.stopPropagation()}>
             <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>Edit Profile Details</Text>
 
-            <Text style={styles.addCatPickerLabel}>Full Name</Text>
+            <Text style={[styles.addCatPickerLabel, darkMode && { color: '#CBD5E1' }]}>Full Name</Text>
             <TextInput
               value={editName}
               onChangeText={setEditName}
               placeholder="Your Full Name"
               placeholderTextColor="#94A3B8"
-              style={darkMode ? styles.darkEditInput : styles.addCatInput}
+              style={[styles.addCatInput, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
             />
 
-            <Text style={styles.addCatPickerLabel}>Email Address</Text>
+            <Text style={[styles.addCatPickerLabel, darkMode && { color: '#CBD5E1' }]}>Email Address</Text>
             <TextInput
               value={editEmail}
               onChangeText={setEditEmail}
@@ -419,7 +435,7 @@ export function ProfileScreen({
               autoCapitalize="none"
               placeholder="name@example.com"
               placeholderTextColor="#94A3B8"
-              style={darkMode ? styles.darkEditInput : styles.addCatInput}
+              style={[styles.addCatInput, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
             />
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
@@ -434,15 +450,29 @@ export function ProfileScreen({
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={showAppearanceModal} transparent animationType="fade" onRequestClose={() => setShowAppearanceModal(false)}>
+        <Pressable style={styles.modalCenterBackdrop} onPress={() => setShowAppearanceModal(false)}>
+          <Pressable style={[styles.currencyModalCard, darkMode && { backgroundColor: '#152A20' }]} onPress={(event) => event.stopPropagation()}>
+            <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>Appearance</Text>
+            {[['system', 'System default'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => (
+              <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: appearance === value }} onPress={() => { onSelectAppearance?.(value); setShowAppearanceModal(false); }} style={[styles.currencyOptionRow, appearance === value && styles.currencyOptionSelected, darkMode && appearance === value && { backgroundColor: '#285443' }]}>
+                <Text style={[styles.currencyOptionText, darkMode && { color: '#FFF' }]}>{label}</Text>
+                {appearance === value && <Text style={{ color: green, fontWeight: '800' }}>✓</Text>}
+              </Pressable>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Currency Selection Modal */}
       <Modal visible={showCurrencyModal} transparent animationType="fade" onRequestClose={() => setShowCurrencyModal(false)}>
         <Pressable style={styles.modalCenterBackdrop} onPress={() => setShowCurrencyModal(false)}>
-          <Pressable style={darkMode ? styles.darkEditProfileModalCard : styles.currencyModalCard} onPress={(e) => e.stopPropagation()}>
+          <Pressable style={[styles.currencyModalCard, darkMode && { backgroundColor: '#152A20' }]} onPress={(e) => e.stopPropagation()}>
             <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>Select Preferred Currency</Text>
             {CURRENCIES.map((curr) => (
               <Pressable
                 key={curr.code}
-                style={[styles.currencyOptionRow, currency === curr.label && styles.currencyOptionSelected]}
+                style={[styles.currencyOptionRow, currency === curr.label && styles.currencyOptionSelected, darkMode && currency === curr.label && { backgroundColor: '#285443' }]}
                 onPress={() => {
                   onSelectCurrency(curr.label);
                   setShowCurrencyModal(false);
@@ -460,22 +490,7 @@ export function ProfileScreen({
 
 
       {/* Bottom Navigation */}
-      {darkMode ? (
-        <View style={[styles.darkHomeNavContainer, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
-          {[
-            ['Home', 'home'],
-            ['Reports', 'report'],
-            ['Budget', 'budget'],
-            ['Profile', 'user'],
-          ].map(([label, icon]) => (
-            <Pressable key={label} style={styles.navItem} onPress={() => navigate(label)}>
-              <AppIcon name={icon} color={activeTab === label ? '#10B981' : '#64748B'} size={23} />
-              <Text style={[styles.navLabel, activeTab === label && { color: '#10B981', fontWeight: '800' }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
+        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }, darkMode && { backgroundColor: '#10241A' }]}>
           {[
             ['Home', 'home'],
             ['Reports', 'report'],
@@ -488,7 +503,6 @@ export function ProfileScreen({
             </Pressable>
           ))}
         </View>
-      )}
 
       {/* Floating Add Button */}
       <Pressable style={({ pressed }) => [styles.floatingButton, { bottom: 80 + insets.bottom }, pressed && styles.pressedButton]} onPress={onAdd}>
@@ -588,12 +602,12 @@ export function ProfileScreen({
       {/* Create New Wallet Modal */}
       <Modal visible={showAddWalletModal} transparent animationType="fade" onRequestClose={() => setShowAddWalletModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
-          <View style={[styles.currencyModalCard, { width: '92%', maxWidth: 420, padding: 20 }, darkMode && styles.darkEditProfileModalCard]}>
+          <View style={[styles.currencyModalCard, { width: '92%', maxWidth: 420, padding: 20 }, darkMode && { backgroundColor: '#152A20' }]}>
             <Text style={[styles.currencyModalTitle, darkMode && { color: '#fff' }]}>Create New Wallet</Text>
 
             <Text style={[styles.inputLabel, darkMode && { color: '#A7F3D0' }]}>Wallet Name</Text>
             <TextInput
-              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12, fontSize: 13, fontWeight: '500' }, darkMode && styles.darkEditInput]}
+              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12, fontSize: 13, fontWeight: '500' }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
               placeholder="e.g. Bank Account, Cash, Savings"
               placeholderTextColor="#94A3B8"
               value={newWalletName}
@@ -602,7 +616,7 @@ export function ProfileScreen({
 
             <Text style={[styles.inputLabel, darkMode && { color: '#A7F3D0' }]}>Initial Balance (₹)</Text>
             <TextInput
-              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 16, fontSize: 13, fontWeight: '500' }, darkMode && styles.darkEditInput]}
+              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 16, fontSize: 13, fontWeight: '500' }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
               placeholder="0"
               placeholderTextColor="#94A3B8"
               keyboardType="numeric"
@@ -643,12 +657,12 @@ export function ProfileScreen({
       {/* Edit Wallet Modal */}
       <Modal visible={Boolean(editingWallet)} transparent animationType="fade" onRequestClose={() => setEditingWallet(null)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
-          <View style={[styles.currencyModalCard, { width: '92%', maxWidth: 420, padding: 20 }, darkMode && styles.darkEditProfileModalCard]}>
+          <View style={[styles.currencyModalCard, { width: '92%', maxWidth: 420, padding: 20 }, darkMode && { backgroundColor: '#152A20' }]}>
             <Text style={[styles.currencyModalTitle, darkMode && { color: '#fff' }]}>Edit Wallet</Text>
 
             <Text style={[styles.inputLabel, darkMode && { color: '#A7F3D0' }]}>Wallet Name</Text>
             <TextInput
-              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12, fontSize: 13, fontWeight: '500' }, darkMode && styles.darkEditInput]}
+              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 12, fontSize: 13, fontWeight: '500' }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
               placeholder="Enter wallet name"
               placeholderTextColor="#94A3B8"
               value={renameText}
@@ -657,7 +671,7 @@ export function ProfileScreen({
 
             <Text style={[styles.inputLabel, darkMode && { color: '#A7F3D0' }]}>Initial Balance (₹)</Text>
             <TextInput
-              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 16, fontSize: 13, fontWeight: '500' }, darkMode && styles.darkEditInput]}
+              style={[styles.budgetInput, { backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 16, fontSize: 13, fontWeight: '500' }, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
               placeholder="0"
               placeholderTextColor="#94A3B8"
               keyboardType="numeric"
@@ -695,6 +709,7 @@ export function ProfileScreen({
         confirmText={alertModal.confirmText}
         cancelText={alertModal.cancelText}
         isDestructive={alertModal.isDestructive}
+        darkMode={darkMode}
         onConfirm={alertModal.onConfirm}
         onCancel={closeAlert}
       />

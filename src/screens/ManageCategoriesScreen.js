@@ -8,8 +8,7 @@ import { green, styles } from '../styles/styles';
 const AVAILABLE_ICONS = ['food', 'transport', 'bills', 'shopping', 'health', 'groceries', 'rent', 'education', 'entertainment', 'other', 'salary', 'bonus', 'freelance', 'investment', 'cashback'];
 const AVAILABLE_COLORS = ['#EF4444', '#3B82F6', '#F59E0B', '#F97316', '#EC4899', '#10B981', '#8B5CF6', '#6366F1', '#14B8A6', '#059669', '#84CC16', '#06B6D4', '#64748B'];
 
-export function ManageCategoriesScreen({ customCategories, transactions = [], recurringRules = [], onBack, onUpdateCategories }) {
-  const darkMode = false;
+export function ManageCategoriesScreen({ customCategories, transactions = [], recurringRules = [], darkMode = false, onBack, onUpdateCategories }) {
   const insets = useSafeAreaInsets();
   const [activeType, setActiveType] = useState('Expense');
   const [newCatName, setNewCatName] = useState('');
@@ -139,7 +138,7 @@ export function ManageCategoriesScreen({ customCategories, transactions = [], re
         <View style={[styles.formPanel, darkMode && { backgroundColor: '#091510' }]}>
           <ScrollView ref={scrollViewRef} style={styles.formPanelContent} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 120 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* Type Switcher */}
-            <View style={[styles.typeToggle, darkMode && { backgroundColor: '#040C08', borderColor: 'rgba(16,185,129,0.2)', borderWidth: 1 }]}>
+            <View style={[styles.typeToggle, darkMode && { backgroundColor: '#040C08' }]}>
               <Pressable style={[styles.typeOption, activeType === 'Expense' && (darkMode ? { backgroundColor: '#EF4444' } : styles.selectedType)]} onPress={() => setActiveType('Expense')}>
                 <Text style={[styles.typeText, activeType === 'Expense' && (darkMode ? { color: '#FFF', fontWeight: '800' } : styles.expenseTypeText)]}>Expense</Text>
               </Pressable>
@@ -262,7 +261,7 @@ export function ManageCategoriesScreen({ customCategories, transactions = [], re
         <Modal visible={Boolean(editingCategory)} transparent animationType="fade" onRequestClose={() => setEditingCategory(null)}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalCenterBackdrop}>
             <ScrollView style={{ maxHeight: '100%', width: '100%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
-            <View style={[styles.currencyModalCard, darkMode && styles.darkEditProfileModalCard, { width: '100%' }]}>
+            <View style={[styles.currencyModalCard, darkMode && { backgroundColor: '#091510' }, { width: '100%' }]}>
               <Text style={[styles.currencyModalTitle, darkMode && { color: '#FFF' }]}>Edit Category</Text>
 
               <Text style={[styles.addCatPickerLabel, darkMode && { color: '#A7F3D0' }]}>Category Name</Text>
@@ -271,7 +270,7 @@ export function ManageCategoriesScreen({ customCategories, transactions = [], re
                 onChangeText={setEditName}
                 placeholder="Category Name"
                 placeholderTextColor="#94A3B8"
-                style={[styles.addCatInput, darkMode && styles.darkEditInput]}
+                style={[styles.addCatInput, darkMode && { backgroundColor: '#040C08', borderColor: '#285443', color: '#FFF' }]}
               />
 
               <Text style={[styles.addCatPickerLabel, darkMode && { color: '#A7F3D0' }]}>Select Icon</Text>

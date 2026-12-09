@@ -6,8 +6,7 @@ import { categories as defaultCategories } from '../data/appData';
 import { formatDate, formatTime } from '../utils/date';
 import { styles } from '../styles/styles';
 
-export function TransactionDetailsScreen({ transaction, categories = defaultCategories, onBack, onEdit, onDelete }) {
-  const darkMode = false;
+export function TransactionDetailsScreen({ transaction, categories = defaultCategories, darkMode = false, onBack, onEdit, onDelete }) {
   const insets = useSafeAreaInsets();
   const date = new Date(transaction?.createdAt || Date.now());
   const isIncome = transaction?.type === 'Income';
@@ -47,7 +46,7 @@ export function TransactionDetailsScreen({ transaction, categories = defaultCate
           style={[
             styles.detailCard,
             { padding: 20 },
-            darkMode && { backgroundColor: 'rgba(15,27,21,0.85)', borderColor: 'rgba(16,185,129,0.3)', borderWidth: 1 },
+            darkMode && { backgroundColor: '#152A20' },
           ]}
         >
           {/* Top Hero Row: Category Icon + Category Name + Amount (all in one line, centered) */}

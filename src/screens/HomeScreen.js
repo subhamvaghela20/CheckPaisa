@@ -12,6 +12,7 @@ export function HomeScreen({
   transactions,
   budgets,
   user,
+  darkMode = false,
   onAdd,
   onOpenTransaction,
   onNavigate,
@@ -21,7 +22,6 @@ export function HomeScreen({
   activeWalletId = 'default_wallet',
   onSelectWallet,
 }) {
-  const darkMode = false;
   const [activeTab, setActiveTab] = useState('Home');
   const [showWalletDropdown, setShowWalletDropdown] = useState(false);
   const insets = useSafeAreaInsets();
@@ -86,7 +86,7 @@ export function HomeScreen({
   const groupedTransactions = groupTransactionsByDate(walletTransactions);
 
   // 1. Dark Mode Theme Layout
-  if (darkMode) {
+  if (false) {
     return (
       <LinearGradient colors={['#0B2E21', '#041710', '#010805']} style={{ flex: 1 }}>
         <View style={styles.exactAuthGlowTopRight} pointerEvents="none" />
@@ -281,9 +281,9 @@ export function HomeScreen({
 
   // 2. Light Mode Theme Layout (Original White & Emerald Theme)
   return (
-    <View style={styles.home}>
+    <View style={[styles.home, darkMode && { backgroundColor: '#081710' }]}>
       <ScrollView style={styles.homeMainScroll} contentContainerStyle={[styles.homeMainScrollContent, { paddingBottom: 110 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        <View style={[styles.homeHero, { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.homeHero, { paddingTop: insets.top + 12 }, darkMode && { backgroundColor: '#102A21' }]}>
           <View style={[styles.homeTopRow, styles.homeUserGreetingHighlight]}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
@@ -307,27 +307,27 @@ export function HomeScreen({
             <Text style={styles.balanceLabel}>Total Balance ({activeWallet.name})</Text>
             <Text style={styles.balance}>₹{balance.toLocaleString('en-IN')}</Text>
             <View style={styles.summaryRow}>
-              <View style={styles.incomeSummaryCardLightGreen}>
-                <Text style={styles.incomeSummaryLabelLightGreen}>↘  Income</Text>
-                <Text style={styles.incomeSummaryValueLightGreen}>₹{income.toLocaleString('en-IN')}</Text>
+              <View style={[styles.incomeSummaryCardLightGreen, darkMode && { backgroundColor: '#123D2D', borderColor: '#256B4D' }]}>
+                <Text style={[styles.incomeSummaryLabelLightGreen, darkMode && { color: '#86EFAC' }]}>↘  Income</Text>
+                <Text style={[styles.incomeSummaryValueLightGreen, darkMode && { color: '#DCFCE7' }]}>₹{income.toLocaleString('en-IN')}</Text>
               </View>
-              <View style={styles.expenseSummaryCardLightRed}>
-                <Text style={styles.expenseSummaryLabelLightRed}>↗  Expense</Text>
-                <Text style={styles.expenseSummaryValueLightRed}>₹{expense.toLocaleString('en-IN')}</Text>
+              <View style={[styles.expenseSummaryCardLightRed, darkMode && { backgroundColor: '#472426', borderColor: '#854047' }]}>
+                <Text style={[styles.expenseSummaryLabelLightRed, darkMode && { color: '#FCA5A5' }]}>↗  Expense</Text>
+                <Text style={[styles.expenseSummaryValueLightRed, darkMode && { color: '#FEE2E2' }]}>₹{expense.toLocaleString('en-IN')}</Text>
               </View>
             </View>
           </Animated.View>
         </View>
 
         <View style={styles.homeSummarySection}>
-          <Pressable style={styles.budgetCard} onPress={() => navigate('Budget')}>
+          <Pressable style={[styles.budgetCard, darkMode && { backgroundColor: '#152A20' }]} onPress={() => navigate('Budget')}>
             <View style={styles.budgetHeading}>
-              <Text style={styles.budgetTitle}>Monthly Budget</Text>
+              <Text style={[styles.budgetTitle, darkMode && { color: '#F1F5F9' }]}>Monthly Budget</Text>
               <Text style={styles.budgetAmount}>
                 {totalBudget > 0 ? `₹${currentMonthExpense.toLocaleString('en-IN')} / ₹${totalBudget.toLocaleString('en-IN')}` : 'Not set'}
               </Text>
             </View>
-            <View style={styles.progressTrack}>
+            <View style={[styles.progressTrack, darkMode && { backgroundColor: '#30483A' }]}>
               <View style={[styles.progressZero, { width: `${budgetProgress}%`, backgroundColor: currentMonthExpense > totalBudget && totalBudget > 0 ? '#EF4444' : green }]} />
             </View>
             <Text style={styles.budgetHint}>
@@ -341,8 +341,8 @@ export function HomeScreen({
         </View>
 
         {/* Recent Transactions Header */}
-        <View style={styles.stickyTransactionHeader}>
-          <Text style={styles.transactionTitle}>Recent Transactions</Text>
+        <View style={[styles.stickyTransactionHeader, darkMode && { backgroundColor: '#081710' }]}>
+          <Text style={[styles.transactionTitle, darkMode && { color: '#F1F5F9' }]}>Recent Transactions</Text>
         </View>
 
         {/* Date-Wise Grouped Transactions List */}
@@ -351,7 +351,7 @@ export function HomeScreen({
             <View style={styles.emptyIcon}>
               <Text style={styles.emptyIconText}>₹</Text>
             </View>
-            <Text style={styles.emptyTitle}>No transactions yet</Text>
+            <Text style={[styles.emptyTitle, darkMode && { color: '#F1F5F9' }]}>No transactions yet</Text>
             <Text style={styles.emptyMessage}>Tap the + button below to add your first transaction.</Text>
           </View>
         ) : (
@@ -367,7 +367,7 @@ export function HomeScreen({
                 const txTime = formatTime(new Date(transaction.createdAt));
 
                 return (
-                  <Pressable key={transaction.id} style={styles.transactionRow} onPress={() => onOpenTransaction(transaction)}>
+                  <Pressable key={transaction.id} style={[styles.transactionRow, darkMode && { backgroundColor: '#152A20' }]} onPress={() => onOpenTransaction(transaction)}>
                     <View style={[styles.transactionCategoryIcon, transaction.type === 'Income' && { backgroundColor: '#E6F9F2' }]}>
                       <AppIcon
                         name={catObj?.icon || 'other'}
@@ -377,7 +377,7 @@ export function HomeScreen({
                     </View>
                     <View style={styles.transactionRowText}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text numberOfLines={2} style={[styles.transactionRowTitle, { flexShrink: 1 }]}>{transaction.category}</Text>
+                        <Text numberOfLines={2} style={[styles.transactionRowTitle, { flexShrink: 1 }, darkMode && { color: '#F1F5F9' }]}>{transaction.category}</Text>
                         {transaction.isRecurring ? (
                           <View style={{ backgroundColor: 'rgba(16,185,129,0.15)', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6 }}>
                             <Text style={{ fontSize: 10, color: green, fontWeight: '800' }}>🔄</Text>
@@ -399,7 +399,7 @@ export function HomeScreen({
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
+      <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }, darkMode && { backgroundColor: '#10241A' }]}>
         {[
           ['Home', 'home'],
           ['Reports', 'report'],

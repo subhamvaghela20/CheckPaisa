@@ -8,8 +8,7 @@ import { green, styles } from '../styles/styles';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, activeWalletId, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
-  const darkMode = false;
+export function BudgetScreen({ transactions = [], budgets = null, customCategories = defaultCategories, activeWalletId, darkMode = false, onOpenEditBudget, onAdd, onOpenTransaction, onNavigate }) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Budget');
   const currentDate = new Date();
@@ -195,22 +194,7 @@ export function BudgetScreen({ transactions = [], budgets = null, customCategori
       </ScrollView>
 
       {/* Bottom Navigation */}
-      {darkMode ? (
-        <View style={[styles.darkHomeNavContainer, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
-          {[
-            ['Home', 'home'],
-            ['Reports', 'report'],
-            ['Budget', 'budget'],
-            ['Profile', 'user'],
-          ].map(([label, icon]) => (
-            <Pressable key={label} style={styles.navItem} onPress={() => navigate(label)}>
-              <AppIcon name={icon} color={activeTab === label ? '#10B981' : '#64748B'} size={23} />
-              <Text style={[styles.navLabel, activeTab === label && { color: '#10B981', fontWeight: '800' }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
+        <View style={[styles.navigation, { height: 68 + insets.bottom, paddingBottom: insets.bottom }, darkMode && { backgroundColor: '#10241A' }]}>
           {[
             ['Home', 'home'],
             ['Reports', 'report'],
@@ -223,7 +207,6 @@ export function BudgetScreen({ transactions = [], budgets = null, customCategori
             </Pressable>
           ))}
         </View>
-      )}
 
       {/* Floating Add Button */}
       <Pressable style={({ pressed }) => [styles.floatingButton, { bottom: 80 + insets.bottom }, pressed && styles.pressedButton]} onPress={onAdd}>
